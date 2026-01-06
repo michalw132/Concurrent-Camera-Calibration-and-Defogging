@@ -7,14 +7,6 @@
 
 // This will compute the dark channel of input image with respect to a square neighborhood patch using erosion
 
-// Sample usage:
-// nvcc getDarkChannel.cu -o getDarkChannel `pkg-config --cflags --libs opencv4`
-// ./getDarkChannel test/testData/test.mp4 5 test/testData/output_dark.mp4
-
-// To-do:
-// Need to add parallelisation somewhere here to speed up the process
-
-
 // CUDA kernel
 __global__ void darkChannelKernel(const unsigned char* src,
                                   unsigned char* eroded,
@@ -51,49 +43,45 @@ __global__ void darkChannelKernel(const unsigned char* src,
         }
     }
 
+    // Store eroded image
+    int erodedIdx = idx * 3;
+    eroded[erodedIdx + 0] = minB;
+    eroded[erodedIdx + 1] = minG;
+    eroded[erodedIdx + 2] = minR;
+
+    // Store dark channel
     dark[idx] = min(minR, min(minG, minB));
 }
 
-// Main
-int main(int argc, char** argv)
+
+void computeDarkChannel(
+    const cv::Mat& src,
+    cv::Mat& dark,
+    cv::Mat& eroded,
+    int neighborhoodSize)
 {
-    if (argc < 4) {
-        std::cout << "Usage: " << argv[0]
-                  << " inputVideo neighborhoodSize outputDark.avi\n";
-        return 1;
-    }
-
-    std::string inputVideo = argv[1];
-    int neighborhoodSize = atoi(argv[2]);
-    std::string outputVideo = argv[3];
-
     if (neighborhoodSize <= 0) {
         std::cerr << "neighborhoodSize must be positive\n";
-        return 1;
+        return;
     }
 
-    cv::VideoCapture cap(inputVideo);
-    if (!cap.isOpened()) {
-        std::cerr << "Failed to open video: " << inputVideo << "\n";
-        return 1;
+    int width  = src.cols;
+    int height = src.rows;
+
+    // Allocate dark channel output if needed
+    if (dark.empty() ||
+        dark.rows != height ||
+        dark.cols != width ||
+        dark.type() != CV_8UC1) {
+        dark = cv::Mat(height, width, CV_8UC1);
     }
 
-    int width  = static_cast<int>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
-    int height = static_cast<int>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
-    double fps = cap.get(cv::CAP_PROP_FPS);
-
-    cv::VideoWriter writer(
-        outputVideo,
-        //cv::VideoWriter::fourcc('m','p','4','v'), // results in an error, idk why
-        cv::VideoWriter::fourcc('a','v','c','1'),
-        fps,
-        cv::Size(width, height),
-        true
-    );
-
-    if (!writer.isOpened()) {
-        std::cerr << "Failed to open output video\n";
-        return 1;
+    // Allocate eroded image output if needed
+    if (eroded.empty() ||
+        eroded.rows != height ||
+        eroded.cols != width ||
+        eroded.type() != CV_8UC3) {
+        eroded = cv::Mat(height, width, CV_8UC3);
     }
 
     // GPU memory alloc
@@ -113,50 +101,48 @@ int main(int argc, char** argv)
     const int TILE_DIM = 16;
     dim3 block(TILE_DIM, TILE_DIM);
     dim3 grid((width + block.x - 1) / block.x,
-              (height + block.y - 1) / block.y);
+        (height + block.y - 1) / block.y);
 
     int radius = (neighborhoodSize - 1) / 2;
 
-    cv::Mat frame;
-    cv::Mat darkMat(height, width, CV_8UC1);
+    // Upload frame to GPU
+    CHECK_CUDA(cudaMemcpy(
+        d_src,
+        src.data,
+        srcBytes,
+        cudaMemcpyHostToDevice
+    ));
 
+    // Run kernel
+    darkChannelKernel<<<grid, block>>>(
+        d_src,
+        d_eroded,
+        d_dark,
+        width,
+        height,
+        radius
+    );
+    CHECK_CUDA(cudaGetLastError());
+    CHECK_CUDA(cudaDeviceSynchronize());
 
-    // Frame loop
-    while (true) {
-        cap >> frame;
-        if (frame.empty())
-            break;
+    // Download dark channel
+    CHECK_CUDA(cudaMemcpy(
+        dark.data,
+        d_dark,
+        darkBytes,
+        cudaMemcpyDeviceToHost
+    ));
 
-        // Upload frame to GPU
-        CHECK_CUDA(cudaMemcpy(d_src, frame.data,
-                            srcBytes, cudaMemcpyHostToDevice));
-
-        // Run kernel
-        darkChannelKernel<<<grid, block>>>(
-            d_src, d_eroded, d_dark,
-            width, height, radius
-        );
-        CHECK_CUDA(cudaGetLastError());
-        CHECK_CUDA(cudaDeviceSynchronize());
-
-        // Download dark channel
-        CHECK_CUDA(cudaMemcpy(darkMat.data, d_dark,
-                            darkBytes, cudaMemcpyDeviceToHost));
-
-        // Write (no display)
-        cv::Mat darkBGR;
-        cv::cvtColor(darkMat, darkBGR, cv::COLOR_GRAY2BGR);
-        writer.write(darkBGR);
-    }
-
+    // Download eroded image
+    CHECK_CUDA(cudaMemcpy(
+        eroded.data,
+        d_eroded,
+        erodedBytes,
+        cudaMemcpyDeviceToHost
+    ));
 
     // Cleanup
     cudaFree(d_src);
     cudaFree(d_eroded);
     cudaFree(d_dark);
-
-    cap.release();
-    writer.release();
-
-    return 0;
 }
