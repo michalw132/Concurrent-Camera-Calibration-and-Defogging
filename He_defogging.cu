@@ -1,10 +1,9 @@
 /*To do
 
 This is the ordering of the VSSMD file equivalent
-darkChannel
-estimate_atmospheric_light_dcp
-estimate_atmospheric_light_rf
-transmission_initial
+darkChannel                         - outputs dark and eroded
+estimate_atmospheric_light_rf       - takes original and dark
+transmission_initial                - takes  and output of the above function
 transmission_guided_filtering
 clip_to_unit_range
 inverse_haze_linear
@@ -17,12 +16,15 @@ clip_to_unit_range
 #include <iostream>
 #include <fstream>
 #include <string>
+
 #include "getDarkChannel.cuh"
+#include "estimateAtmosphericLightRF.cuh"
+
 #include "log.cuh"
 
 // Sample usage:
-// nvcc He_defogging.cu getDarkChannel.cu -o He_defogging `pkg-config --cflags --libs opencv4`
-// ./He_defogging test/testData/test_no_fog.mp4 15 test/testData/output_dark.mp4 test/testData/output_eroded.mp4
+// nvcc He_defogging.cu getDarkChannel.cu estimateAtmosphericLightRF.cu -o He_defogging `pkg-config --cflags --libs opencv4` -lcudart// ./He_defogging test/testData/no_fog.mp4 15 test/testData/output_dark.mp4 test/testData/output_eroded.mp4
+// ./He_defogging test/testData/no_fog.mp4 15 test/testData/output_dark.mp4 test/testData/output_eroded.mp4
 // Currently outputs the dark and eroded video for debugging purposes
 
 int main(int argc, char** argv)
@@ -82,7 +84,6 @@ int main(int argc, char** argv)
     cv::VideoWriter writerDark(
         outputDarkPath,
         cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
-        //int fourcc = cv::VideoWriter::fourcc('a','v','c','1');
         fps,
         cv::Size(frameWidth, frameHeight),
         true
@@ -109,6 +110,11 @@ int main(int argc, char** argv)
     cv::Mat frame, darkVideo, erodedVideo, darkChannelBGR;
     int frameCount = 0;
 
+    // Variables required for atmospheric light estimation
+    cv::Vec3b atmosphericLight;
+    int atmosphericLightIndex;
+    bool firstFrame = true;
+
     std::cout << "\nProcessing video...\n";
 
     while (true) {
@@ -122,8 +128,33 @@ int main(int argc, char** argv)
         // Compute dark channel using GPU
         computeDarkChannel(frame, darkVideo, erodedVideo, neighborhoodSize);
 
+        // Note to self:
+        // Maybe output a video for computeAtmosphericLightRF?
+        // Or write the data for every frame into a log file for better debugging?
+        // Feels like there is a better way to show the function working
+        // Estimate atmospheric light from first frame 
+        if (firstFrame) {
+            computeAtmosphericLightRF(darkVideo, frame, atmosphericLight, atmosphericLightIndex);
+            
+            std::cout << "\nAtmospheric Light estimated from first frame:\n";
+            std::cout << "  B: " << (int)atmosphericLight[0] << "\n";
+            std::cout << "  G: " << (int)atmosphericLight[1] << "\n";
+            std::cout << "  R: " << (int)atmosphericLight[2] << "\n";
+            std::cout << "  Pixel index: " << atmosphericLightIndex << "\n";
+            std::cout << "  Pixel location: (" 
+                      << (atmosphericLightIndex % frameWidth) << ", "
+                      << (atmosphericLightIndex / frameWidth) << ")\n\n";
+            
+            firstFrame = false;
+        }
+
         // Convert dark channel to 3-channel for visualization
         cv::cvtColor(darkVideo, darkChannelBGR, cv::COLOR_GRAY2BGR);
+
+        // Mark the atmospheric light pixel on the eroded output
+        int px = atmosphericLightIndex % frameWidth;
+        int py = atmosphericLightIndex / frameWidth;
+        cv::circle(erodedVideo, cv::Point(px, py), 5, cv::Scalar(0, 0, 255), 2);
 
         // Write both frames to output videos
         writerDark.write(darkChannelBGR);
@@ -144,6 +175,9 @@ int main(int argc, char** argv)
     cap.release();
     writerDark.release();
     writerEroded.release();
+
+    // Ensure all resources are freed
+    cudaDeviceReset();
 
     return 0;
 }
