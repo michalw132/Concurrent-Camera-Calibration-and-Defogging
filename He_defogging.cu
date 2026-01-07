@@ -3,7 +3,7 @@
 This is the ordering of the VSSMD file equivalent
 darkChannel                         - outputs dark and eroded
 estimate_atmospheric_light_rf       - takes original and dark
-transmission_initial                - takes  and output of the above function
+transmission_initial                - takes eroded and atmospheric light
 transmission_guided_filtering
 clip_to_unit_range
 inverse_haze_linear
@@ -19,19 +19,20 @@ clip_to_unit_range
 
 #include "getDarkChannel.cuh"
 #include "estimateAtmosphericLightRF.cuh"
+#include "transmissionInitial.cuh"
 
 #include "log.cuh"
 
 // Sample usage:
-// nvcc He_defogging.cu getDarkChannel.cu estimateAtmosphericLightRF.cu -o He_defogging `pkg-config --cflags --libs opencv4` -lcudart// ./He_defogging test/testData/no_fog.mp4 15 test/testData/output_dark.mp4 test/testData/output_eroded.mp4
-// ./He_defogging test/testData/no_fog.mp4 15 test/testData/output_dark.mp4 test/testData/output_eroded.mp4
-// Currently outputs the dark and eroded video for debugging purposes
+// nvcc He_defogging.cu getDarkChannel.cu estimateAtmosphericLightRF.cu transmissionInitial.cu -o He_defogging `pkg-config --cflags --libs opencv4` -lcudart
+// ./He_defogging test/testData/no_fog.mp4 15 test/testData/output_dark.mp4 test/testData/output_eroded.mp4 test/testData/output_transmission.mp4
+// Currently outputs the dark, eroded, and transmission video for debugging purposes
 
 int main(int argc, char** argv)
 {
-    if (argc != 5) {
-        std::cerr << "Usage: " << argv[0] << " <input_video> <neighborhood_size> <output_dark_video> <output_eroded_video>\n";
-        std::cerr << "Example: " << argv[0] << " input.mp4 15 output_dark.mp4 output_eroded.mp4\n";
+    if (argc != 6) {
+        std::cerr << "Usage: " << argv[0] << " <input_video> <neighborhood_size> <output_dark_video> <output_eroded_video> <output_transmission_video>\n";
+        std::cerr << "Example: " << argv[0] << " input.mp4 15 output_dark.mp4 output_eroded.mp4 output_transmission.mp4\n";
         return -1;
     }
 
@@ -39,6 +40,7 @@ int main(int argc, char** argv)
     int neighborhoodSize = std::stoi(argv[2]);
     std::string outputDarkPath = argv[3];
     std::string outputErodedPath = argv[4];
+    std::string outputTransmissionPath = argv[5];
 
     if (neighborhoodSize <= 0 || neighborhoodSize % 2 == 0) {
         std::cerr << "Error: neighborhood_size must be a positive odd number\n";
@@ -80,7 +82,7 @@ int main(int argc, char** argv)
     std::cout << "  Total frames: " << totalFrames << "\n";
     std::cout << "  Neighborhood size: " << neighborhoodSize << "\n";
 
-    // Create video writers for both outputs
+    // Create video writers for outputs
     cv::VideoWriter writerDark(
         outputDarkPath,
         cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
@@ -97,6 +99,14 @@ int main(int argc, char** argv)
         true
     );
 
+    cv::VideoWriter writerTransmission(
+        outputTransmissionPath,
+        cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
+        fps,
+        cv::Size(frameWidth, frameHeight),
+        true
+    );
+
     if (!writerDark.isOpened()) {
         std::cerr << "Error: Cannot create output dark channel video file: " << outputDarkPath << "\n";
         return -1;
@@ -107,7 +117,13 @@ int main(int argc, char** argv)
         return -1;
     }
 
+    if (!writerTransmission.isOpened()) {
+        std::cerr << "Error: Cannot create output transmission video file: " << outputTransmissionPath << "\n";
+        return -1;
+    }
+
     cv::Mat frame, darkVideo, erodedVideo, darkChannelBGR;
+    cv::Mat transmissionInitial, transmissionVisualization;
     int frameCount = 0;
 
     // Variables required for atmospheric light estimation
@@ -128,10 +144,6 @@ int main(int argc, char** argv)
         // Compute dark channel using GPU
         computeDarkChannel(frame, darkVideo, erodedVideo, neighborhoodSize);
 
-        // Note to self:
-        // Maybe output a video for computeAtmosphericLightRF?
-        // Or write the data for every frame into a log file for better debugging?
-        // Feels like there is a better way to show the function working
         // Estimate atmospheric light from first frame 
         if (firstFrame) {
             computeAtmosphericLightRF(darkVideo, frame, atmosphericLight, atmosphericLightIndex);
@@ -148,6 +160,19 @@ int main(int argc, char** argv)
             firstFrame = false;
         }
 
+        // Compute initial transmission map using GPU
+        // Convert atmosphericLight from Vec3b to Vec3f for the function
+        cv::Vec3f atmosphericLightFloat(
+            static_cast<float>(atmosphericLight[0]),
+            static_cast<float>(atmosphericLight[1]),
+            static_cast<float>(atmosphericLight[2])
+        );
+        computeTransmission(erodedVideo, transmissionInitial, atmosphericLightFloat);
+
+        // Convert transmission map to visualization
+        transmissionInitial.convertTo(transmissionVisualization, CV_8UC1, 255.0);
+        cv::cvtColor(transmissionVisualization, transmissionVisualization, cv::COLOR_GRAY2BGR);
+
         // Convert dark channel to 3-channel for visualization
         cv::cvtColor(darkVideo, darkChannelBGR, cv::COLOR_GRAY2BGR);
 
@@ -156,9 +181,10 @@ int main(int argc, char** argv)
         int py = atmosphericLightIndex / frameWidth;
         cv::circle(erodedVideo, cv::Point(px, py), 5, cv::Scalar(0, 0, 255), 2);
 
-        // Write both frames to output videos
+        // Write frames to output videos
         writerDark.write(darkChannelBGR);
         writerEroded.write(erodedVideo);
+        writerTransmission.write(transmissionVisualization);
 
         // Progress indicator
         if (frameCount % 30 == 0 || frameCount == totalFrames) {
@@ -170,11 +196,13 @@ int main(int argc, char** argv)
     std::cout << "\nProcessing complete!\n";
     std::cout << "Dark channel saved to: " << outputDarkPath << "\n";
     std::cout << "Eroded image saved to: " << outputErodedPath << "\n";
+    std::cout << "Transmission map saved to: " << outputTransmissionPath << "\n";
 
     // Cleanup
     cap.release();
     writerDark.release();
     writerEroded.release();
+    writerTransmission.release();
 
     // Ensure all resources are freed
     cudaDeviceReset();
