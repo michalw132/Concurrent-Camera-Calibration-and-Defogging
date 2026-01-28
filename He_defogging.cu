@@ -20,12 +20,13 @@ clip_to_unit_range                  - DONE
 #include "getDarkChannel.cuh"
 #include "estimateAtmosphericLightRF.cuh"
 #include "transmissionInitial.cuh"
+#include "transmissionGuidedFiltering.cuh"
 #include "inverseHazeLinear.cuh"
 
 #include "log.cuh"
 
 // Sample usage:
-// nvcc He_defogging.cu getDarkChannel.cu estimateAtmosphericLightRF.cu transmissionInitial.cu inverseHazeLinear.cu -o He_defogging `pkg-config --cflags --libs opencv4` -lcudart
+// nvcc He_defogging.cu getDarkChannel.cu estimateAtmosphericLightRF.cu transmissionInitial.cu transmissionGuidedFiltering.cu inverseHazeLinear.cu -o He_defogging `pkg-config --cflags --libs opencv4` -lcudart
 
 // ./He_defogging video_filepath neighberhood_size threshold output_dark.mp4 output_eroded.mp4 output_transmission.mp4 output_dehazed.mp4
 // ./He_defogging test/testData/fog_car_view.mp4 5 0.1 test/testData/output_dark.mp4 test/testData/output_eroded.mp4 test/testData/output_transmission.mp4 test/testData/output_dehazed.mp4
@@ -191,11 +192,17 @@ int main(int argc, char** argv)
             atmosphericLight[2] / 255.0f
         );
 
-        // Transmission
-        computeTransmission(erodedVideo, transmissionInitial, atmosphericLightFloat);
+        // Initial transmission estimate
+        computeTransmissionInitial(erodedVideo, transmissionInitial, atmosphericLightFloat);
+
+        // Guided filtering refinement
+        cv::Mat transmissionRefined;
+        int window_size = 60;  // Adjust as needed
+        float epsilon = 0.0001f;  // Adjust as needed
+        computeTransmissionGuided(transmissionInitial, frame, transmissionRefined, window_size, epsilon);
 
         // Does same thing as clip_to_unit_range
-        cv::min(cv::max(transmissionInitial, 0.0f), 1.0f, transmissionClipped);
+        cv::min(cv::max(transmissionRefined, 0.0f), 1.0f, transmissionClipped);
 
         // Convert transmission to 8-bit for CUDA
         cv::Mat transmission8U;
@@ -210,14 +217,12 @@ int main(int argc, char** argv)
             t_thresh
         );
 
-
         // Second clip_to_unit_range
         cv::Mat dehazedFloat, dehazedClipped;
         dehazedOutput.convertTo(dehazedFloat, CV_32FC3, 1.0f / 255.0f);
         cv::min(cv::max(dehazedFloat, 0.0f), 1.0f, dehazedClipped);
         dehazedClipped.convertTo(dehazedOutput, CV_8UC3, 255.0f);
         
-
         // Write outputs
         // Dark channel
         cv::cvtColor(darkVideo, darkChannelBGR, cv::COLOR_GRAY2BGR);

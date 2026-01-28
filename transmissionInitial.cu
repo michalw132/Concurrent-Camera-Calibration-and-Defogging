@@ -43,7 +43,7 @@ __global__ void transmissionKernel(const unsigned char* eroded,
 }
 
 
-void computeTransmission(
+void computeTransmissionInitial(
     const cv::Mat& eroded,
     cv::Mat& transmission,
     const cv::Vec3f& atmosphericLight)

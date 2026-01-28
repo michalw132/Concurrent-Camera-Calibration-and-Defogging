@@ -3,6 +3,6 @@
 
 #include <opencv2/opencv.hpp>
 
-void computeTransmission(const cv::Mat& eroded, cv::Mat& transmission, const cv::Vec3f& atmosphericLight);
+void computeTransmissionInitial(const cv::Mat& eroded, cv::Mat& transmission, const cv::Vec3f& atmosphericLight);
 
 #endif // TRANSMISSION_INITIAL_CUH
