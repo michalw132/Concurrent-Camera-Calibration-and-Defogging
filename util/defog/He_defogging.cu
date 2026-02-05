@@ -1,17 +1,3 @@
-/*To do
-
-This is the ordering of the VSSMD file equivalent
-darkChannel                         - DONE
-estimate_atmospheric_light_rf       - DONE
-transmission_initial                - TOFIX
-transmission_guided_filtering       - TODO
-clip_to_unit_range                  - DONE
-inverse_haze_linear                 - DONE
-clip_to_unit_range                  - DONE
-
-"R" is the output in the matlab
-*/
-
 #include <opencv2/opencv.hpp>
 #include <iostream>
 #include <fstream>
@@ -26,10 +12,18 @@ clip_to_unit_range                  - DONE
 #include "log.cuh"
 
 // Sample usage:
+// To compile:
 // nvcc He_defogging.cu getDarkChannel.cu estimateAtmosphericLightRF.cu transmissionInitial.cu transmissionGuidedFiltering.cu inverseHazeLinear.cu -o He_defogging `pkg-config --cflags --libs opencv4` -lcudart
 
+// To run:
 // ./He_defogging video_filepath neighberhood_size threshold output_dark.mp4 output_eroded.mp4 output_transmission.mp4 output_dehazed.mp4
-// ./He_defogging test/testData/fog_car_view.mp4 5 0.1 test/testData/output_dark.mp4 test/testData/output_eroded.mp4 test/testData/output_transmission.mp4 test/testData/output_dehazed.mp4
+// ./He_defogging ../../test/testData/fog_bush.mp4 5 0.5 \
+../../test/testData/output_dark.mp4 \
+../../test/testData/output_eroded.mp4 \
+../../test/testData/output_transmission.mp4 \
+../../test/testData/output_dehazed.mp4
+// Keep the output videos for the time being, but it will not be included in the final product
+// Maybe only supply the output videos if specified in the run command or something similiar?
 
 int main(int argc, char** argv)
 {
