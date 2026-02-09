@@ -11,36 +11,16 @@
 
 #include "log.cuh"
 
-// Sample usage:
-// To compile:
-// nvcc He_defogging.cu getDarkChannel.cu estimateAtmosphericLightRF.cu transmissionInitial.cu transmissionGuidedFiltering.cu inverseHazeLinear.cu -o He_defogging `pkg-config --cflags --libs opencv4` -lcudart
-
-// To run:
-// ./He_defogging video_filepath neighberhood_size threshold output_dark.mp4 output_eroded.mp4 output_transmission.mp4 output_dehazed.mp4
-// ./He_defogging ../../test/testData/fog_bush.mp4 5 0.5 \
-../../test/testData/output_dark.mp4 \
-../../test/testData/output_eroded.mp4 \
-../../test/testData/output_transmission.mp4 \
-../../test/testData/output_dehazed.mp4
-// Keep the output videos for the time being, but it will not be included in the final product
-// Maybe only supply the output videos if specified in the run command or something similiar?
-
-int main(int argc, char** argv)
+int He_defogging(
+    const std::string& inputPath,
+    int neighborhoodSize,
+    float t_thresh,
+    const std::string& outputDehazedPath,
+    const std::string& outputTransmissionPath,
+    const std::string& outputDarkPath,
+    const std::string& outputErodedPath
+)
 {
-    if (argc != 8) {
-        std::cerr << "Usage: " << argv[0] << " <input_video> <neighborhood_size> <t_thresh> <output_dark_video> <output_eroded_video> <output_transmission_video> <output_dehazed_video>\n";
-        std::cerr << "Example: " << argv[0] << " input.mp4 15 0.1 output_dark.mp4 output_eroded.mp4 output_transmission.mp4 output_dehazed.mp4\n";
-        return -1;
-    }
-
-    std::string inputPath = argv[1];
-    int neighborhoodSize = std::stoi(argv[2]);
-    float t_thresh = std::stof(argv[3]);
-    std::string outputDarkPath = argv[4];
-    std::string outputErodedPath = argv[5];
-    std::string outputTransmissionPath = argv[6];
-    std::string outputDehazedPath = argv[7];
-
     if (neighborhoodSize <= 0 || neighborhoodSize % 2 == 0) {
         std::cerr << "Error: neighborhood_size must be a positive odd number\n";
         return -1;
@@ -58,22 +38,12 @@ int main(int argc, char** argv)
     }
     fileCheck.close();
 
-    cv::VideoCapture cap;
-    
-    cap.open(inputPath, cv::CAP_FFMPEG);
-    
-    // If the above fails, try the below
-    if (!cap.isOpened()) {
-        std::cout << "Trying default backend...\n";
-        cap.open(inputPath);
-    }
-    
+    cv::VideoCapture cap(inputPath, cv::CAP_FFMPEG);
     if (!cap.isOpened()) {
         std::cerr << "Error: Cannot open video file: " << inputPath << "\n";
         return -1;
     }
 
-    // Get video properties
     int frameWidth = static_cast<int>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
     int frameHeight = static_cast<int>(cap.get(cv::CAP_PROP_FRAME_HEIGHT));
     double fps = cap.get(cv::CAP_PROP_FPS);
@@ -81,11 +51,13 @@ int main(int argc, char** argv)
     int totalFrames = static_cast<int>(cap.get(cv::CAP_PROP_FRAME_COUNT));
 
     std::cout << "Video properties:\n";
-    std::cout << "  Resolution: " << frameWidth << "x" << frameHeight << "\n";
-    std::cout << "  FPS: " << fps << "\n";
-    std::cout << "  Total frames: " << totalFrames << "\n";
-    std::cout << "  Neighborhood size: " << neighborhoodSize << "\n";
-    std::cout << "  Transmission threshold: " << t_thresh << "\n";
+    std::cout << "Resolution: " << frameWidth << "x" << frameHeight << "\n";
+    std::cout << "FPS: " << fps << "\n";
+    std::cout << "Total frames: " << totalFrames << "\n";
+    std::cout << "Neighborhood size: " << neighborhoodSize << "\n";
+    std::cout << "Transmission threshold: " << t_thresh << "\n";
+
+    auto startTime = std::chrono::high_resolution_clock::now();
 
     // Create video writers for outputs
     cv::VideoWriter writerDark(
@@ -98,14 +70,6 @@ int main(int argc, char** argv)
 
     cv::VideoWriter writerEroded(
         outputErodedPath,
-        cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
-        fps,
-        cv::Size(frameWidth, frameHeight),
-        true
-    );
-
-    cv::VideoWriter writerTransmission(
-        outputTransmissionPath,
         cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
         fps,
         cv::Size(frameWidth, frameHeight),
@@ -130,79 +94,74 @@ int main(int argc, char** argv)
         return -1;
     }
 
-    if (!writerTransmission.isOpened()) {
-        std::cerr << "Error: Cannot create output transmission video file: " << outputTransmissionPath << "\n";
-        return -1;
-    }
-
     if (!writerDehazed.isOpened()) {
-        std::cerr << "Error: Cannot create output dehazed video file: " << outputDehazedPath << "\n";
+        std::cerr << "Error: Cannot create output dehazed video file\n";
         return -1;
     }
 
-    cv::Mat frame, darkVideo, erodedVideo, darkChannelBGR;
-    cv::Mat transmissionInitial, transmissionClipped, transmissionVisualization;
+    cv::VideoWriter writerTransmission;
+    bool saveTransmission = !outputTransmissionPath.empty();
+    
+    if (saveTransmission) {
+        writerTransmission.open(
+            outputTransmissionPath,
+            cv::VideoWriter::fourcc('m','p','4','v'),
+            fps,
+            cv::Size(frameWidth, frameHeight),
+            false  // grayscale
+        );
+
+        if (!writerTransmission.isOpened()) {
+            std::cerr << "Error: Cannot create output transmission video file\n";
+            return -1;
+        }
+    }
+
+    cv::Mat frame, darkVideo, erodedVideo;
+    cv::Mat transmissionInitial, transmissionClipped;
     cv::Mat dehazedOutput;
-    int frameCount = 0;
 
     // Variables required for atmospheric light estimation
     cv::Vec3b atmosphericLight;
     int atmosphericLightIndex;
     bool firstFrame = true;
 
-    std::cout << "\nProcessing video...\n";
+    int frameCount = 0;
 
     while (true) {
         cap >> frame;
-        if (frame.empty()) {
-            break;
-        }
-
+        if (frame.empty()) break;
         frameCount++;
 
-        // Compute dark channel using GPU
         computeDarkChannel(frame, darkVideo, erodedVideo, neighborhoodSize);
 
-        // Estimate atmospheric light from first frame 
         if (firstFrame) {
             computeAtmosphericLightRF(darkVideo, frame, atmosphericLight, atmosphericLightIndex);
-            
-            std::cout << "\nAtmospheric Light estimated from first frame:\n";
-            std::cout << "  B: " << (int)atmosphericLight[0] << "\n";
-            std::cout << "  G: " << (int)atmosphericLight[1] << "\n";
-            std::cout << "  R: " << (int)atmosphericLight[2] << "\n";
-            std::cout << "  Pixel index: " << atmosphericLightIndex << "\n";
-            std::cout << "  Pixel location: (" 
-                      << (atmosphericLightIndex % frameWidth) << ", "
-                      << (atmosphericLightIndex / frameWidth) << ")\n\n";
-            
             firstFrame = false;
         }
 
-        // Normalize atmospheric light
         cv::Vec3f atmosphericLightFloat(
             atmosphericLight[0] / 255.0f,
             atmosphericLight[1] / 255.0f,
             atmosphericLight[2] / 255.0f
         );
 
-        // Initial transmission estimate
         computeTransmissionInitial(erodedVideo, transmissionInitial, atmosphericLightFloat);
 
-        // Guided filtering refinement
         cv::Mat transmissionRefined;
-        int window_size = 60;  // Adjust as needed
-        float epsilon = 0.0001f;  // Adjust as needed
-        computeTransmissionGuided(transmissionInitial, frame, transmissionRefined, window_size, epsilon);
+        // Adjust the window size and epsilon values (last two in below function) as needed
+        computeTransmissionGuided(transmissionInitial, frame, transmissionRefined, 60, 0.0001f);
 
-        // Does same thing as clip_to_unit_range
         cv::min(cv::max(transmissionRefined, 0.0f), 1.0f, transmissionClipped);
 
-        // Convert transmission to 8-bit for CUDA
         cv::Mat transmission8U;
         transmissionClipped.convertTo(transmission8U, CV_8UC1, 255.0);
 
-        // Inverse haze (CUDA, outputs CV_8UC3)
+        // Save transmission map if requested
+        if (saveTransmission) {
+            writerTransmission.write(transmission8U);
+        }
+
         inverseHazeLinear(
             frame,
             transmission8U,
@@ -212,48 +171,48 @@ int main(int argc, char** argv)
         );
 
         // Second clip_to_unit_range
-        cv::Mat dehazedFloat, dehazedClipped;
+        cv::Mat dehazedFloat;
         dehazedOutput.convertTo(dehazedFloat, CV_32FC3, 1.0f / 255.0f);
-        cv::min(cv::max(dehazedFloat, 0.0f), 1.0f, dehazedClipped);
-        dehazedClipped.convertTo(dehazedOutput, CV_8UC3, 255.0f);
-        
-        // Write outputs
+        cv::min(cv::max(dehazedFloat, 0.0f), 1.0f, dehazedFloat);
+        dehazedFloat.convertTo(dehazedOutput, CV_8UC3, 255.0f);
+
+        // Write all outputs
         // Dark channel
+        cv::Mat darkChannelBGR;
         cv::cvtColor(darkVideo, darkChannelBGR, cv::COLOR_GRAY2BGR);
         writerDark.write(darkChannelBGR);
 
         // Eroded
         writerEroded.write(erodedVideo);
 
-        // Transmission
-        cv::Mat transmissionVisualization;
-        cv::cvtColor(transmission8U, transmissionVisualization, cv::COLOR_GRAY2BGR);
-        writerTransmission.write(transmissionVisualization);
-
         // Dehazed
         writerDehazed.write(dehazedOutput);
 
         // Progress indicator
         if (frameCount % 30 == 0 || frameCount == totalFrames) {
-            std::cout << "Processed " << frameCount << "/" << totalFrames 
-                      << " frames (" << (100 * frameCount / totalFrames) << "%)\r" << std::flush;
+            std::cout << "Processed " << frameCount << "/" << totalFrames << " frames\r" << std::flush;
         }
     }
 
-    std::cout << "\nProcessing complete!\n";
-    std::cout << "Dark channel saved to: " << outputDarkPath << "\n";
-    std::cout << "Eroded image saved to: " << outputErodedPath << "\n";
-    std::cout << "Transmission map saved to: " << outputTransmissionPath << "\n";
-    std::cout << "Dehazed video saved to: " << outputDehazedPath << "\n";
+    std::cout << "\rProcessed " << frameCount << " frames in "
+              << std::chrono::duration_cast<std::chrono::seconds>(
+                     std::chrono::high_resolution_clock::now() - startTime).count()
+              << " seconds\n";
+    std::cout << "Outputs saved:\n";
+    std::cout << "  - Dark channel: " << outputDarkPath << "\n";
+    std::cout << "  - Eroded: " << outputErodedPath << "\n";
+    std::cout << "  - Dehazed: " << outputDehazedPath << "\n";
+    if (saveTransmission) {
+        std::cout << "  - Transmission: " << outputTransmissionPath << "\n";
+    }
 
-    // Cleanup
     cap.release();
     writerDark.release();
     writerEroded.release();
-    writerTransmission.release();
     writerDehazed.release();
-
-    // Ensure all resources are freed
+    if (saveTransmission) {
+        writerTransmission.release();
+    }
     cudaDeviceReset();
 
     return 0;
