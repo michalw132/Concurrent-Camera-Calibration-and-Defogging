@@ -10,3 +10,56 @@ In the MatLab theres a switch that shouldnt be needed
 7) create the asm instances and convert disparity to transmission
 8) transmission refinement and invert fog model
 */
+
+#include <string>
+#include <iostream> 
+
+#include "defog/He_defogging.cuh"
+#include "transmissionToDisparity.cuh" 
+
+int main(int argc, char** argv)
+{
+    auto startTime = std::chrono::high_resolution_clock::now();
+
+    // Hard-coded paths for now
+    std::string inputPath = "../test/testData/fog_bush.mp4";
+    std::string dehazedPath = "../test/testData/output_dehazed.mp4";
+    std::string transmissionPath = "../test/testData/output_transmission.mp4";
+    std::string disparityPath = "../test/testData/output_disparity.mp4";
+    std::string darkPath = "../test/testData/output_dark.mp4";
+    std::string erodedPath = "../test/testData/output_eroded.mp4";
+    
+    // Camera parameters
+    CameraParams cam;
+    cam.fx = 700.0f;
+    cam.fy = 700.0f;
+    cam.cx = 640.0f;
+    cam.cy = 360.0f;
+    cam.baseline = 0.54f;
+    
+    float visibility = 50.0f;
+    
+    // Step 1: He_defogging
+    int status = He_defogging(inputPath, 5, 0.5f, dehazedPath, transmissionPath, darkPath, erodedPath);
+    if (status != 0) {
+        std::cerr << "He_defogging failed\n";
+        return status;
+    }
+
+    // Step 2: Convert transmission to disparity
+    status = transmissionToDisparity(transmissionPath, cam, visibility, disparityPath);
+    if (status != 0) {
+        std::cerr << "transmissionToDisparity failed\n";
+        return status;
+    }
+    std::cout << "Disparity video written to: " << disparityPath << "\n";
+
+    // Step 3: Create foggy stereo matching instance
+
+
+    std::cout << "\rTotal run time: "
+    << std::chrono::duration_cast<std::chrono::seconds>(
+           std::chrono::high_resolution_clock::now() - startTime).count()
+    << "\n";
+    return 0;
+}
