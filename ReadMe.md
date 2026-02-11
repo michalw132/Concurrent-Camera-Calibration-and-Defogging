@@ -22,3 +22,17 @@ each function in He_defogging is tested and an output video is outputted i.e. er
 can mention resource constraints with the board itself i.e. the compiling and running process is rather long at the minute
 
 Talk about CUDA i.e. experience with C++, mention how it uses the board's GPU, why I chose opencv etc etc...
+
+Foggy Stereo Matching: a big part of the project and the main thing that differentiates this fog removal method from others
+First is left and right video generation. I could do it as a part of this project, but for the mean time, providing left and right
+video versions will suffice. If I have enough time I could implement the stereo video generation, but I don't think the VSSMD folks even 
+did this, so this an "above and beyond" sort of step. Shouldn't spend too much time on this since this isn't a primary requirement.
+For the mean time, I did this to generate a right version: ffmpeg -i fog_bush.mp4 -vf "crop=iw-8:ih:8:0" right.mp4
+This is going to be big point of discussion for the dissertation so I need to make sure that I have a good grasp on this.
+It would be very very good to test different left/right inputs, for instance, to demontrate the effectiveness of the stereo approach
+I could simiulate mono by making the left and right input identical and then compare the output of that to stereo output
+
+On a sidenote, having a parameter tuning section in the dissertation would be good. Great opportunity to explain each parameter, what
+changing it does and why; deepdive into theory. 
+
+Another sidenote for improving performance: change the container from mpv4 to avi or something like that

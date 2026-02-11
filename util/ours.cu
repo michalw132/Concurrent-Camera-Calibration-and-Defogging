@@ -16,13 +16,14 @@ In the MatLab theres a switch that shouldnt be needed
 
 #include "defog/He_defogging.cuh"
 #include "transmissionToDisparity.cuh" 
+#include "foggyStereoMatching.cuh"
 
 int main(int argc, char** argv)
 {
     auto startTime = std::chrono::high_resolution_clock::now();
 
     // Hard-coded paths for now
-    std::string inputPath = "../test/testData/fog_bush.mp4";
+    std::string leftVideo = "../test/testData/fog_bush_left.mp4";
     std::string dehazedPath = "../test/testData/output_dehazed.mp4";
     std::string transmissionPath = "../test/testData/output_transmission.mp4";
     std::string disparityPath = "../test/testData/output_disparity.mp4";
@@ -40,13 +41,16 @@ int main(int argc, char** argv)
     float visibility = 50.0f;
     
     // Step 1: He_defogging
-    int status = He_defogging(inputPath, 5, 0.5f, dehazedPath, transmissionPath, darkPath, erodedPath);
+    std::cout << "He_defogging:\n";
+    int status = He_defogging(leftVideo, 5, 0.5f, dehazedPath, transmissionPath, darkPath, erodedPath);
     if (status != 0) {
         std::cerr << "He_defogging failed\n";
         return status;
     }
 
     // Step 2: Convert transmission to disparity
+    // print emssage
+    std::cout << "transmissionToDisparity:\n";
     status = transmissionToDisparity(transmissionPath, cam, visibility, disparityPath);
     if (status != 0) {
         std::cerr << "transmissionToDisparity failed\n";
@@ -55,11 +59,30 @@ int main(int argc, char** argv)
     std::cout << "Disparity video written to: " << disparityPath << "\n";
 
     // Step 3: Create foggy stereo matching instance
+    std::string rightVideo = "../test/testData/fog_bush_right.mp4";
+    std::string stereoDisp = "../test/testData/output_stereo_disparity.mp4";
+    std::cout << "foggyStereoMatchingVideo:\n";
+    status = foggyStereoMatchingVideo(
+        leftVideo,
+        rightVideo,
+        stereoDisp,
+        64,
+        false
+    );
 
+    if (status != 0) {
+        std::cerr << "foggyStereoMatchingVideo failed\n";
+        return status;
+    }
 
+    std::cout << "Stereo disparity written to: " << stereoDisp << "\n";
+
+    // Step 4
+
+    
     std::cout << "\rTotal run time: "
     << std::chrono::duration_cast<std::chrono::seconds>(
            std::chrono::high_resolution_clock::now() - startTime).count()
-    << "\n";
+    << " seconds\n";
     return 0;
 }
