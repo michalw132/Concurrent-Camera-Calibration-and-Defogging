@@ -5,22 +5,13 @@
 #include <chrono>
 
 #include "transmissionToDisparity.cuh"
-
-#define CUDA_CHECK(call) \
-    do { \
-        cudaError_t err = call; \
-        if (err != cudaSuccess) { \
-            fprintf(stderr, "CUDA error at %s:%d - %s\n", __FILE__, __LINE__, \
-                    cudaGetErrorString(err)); \
-            exit(EXIT_FAILURE); \
-        } \
-    } while(0)
+#include "defog/log.cuh"
 
 __constant__ CameraParams d_cam;
 
 void uploadCameraParams(const CameraParams& params)
 {
-    CUDA_CHECK(cudaMemcpyToSymbol(d_cam, &params, sizeof(CameraParams)));
+    CHECK_CUDA(cudaMemcpyToSymbol(d_cam, &params, sizeof(CameraParams)));
 }
 
 __global__ void transmissionToDisparityKernel(
@@ -79,8 +70,8 @@ void transmissionToDisparityCUDA(
         disp_pitch,
         beta
     );
-    CUDA_CHECK(cudaGetLastError());
-    CUDA_CHECK(cudaDeviceSynchronize());
+    CHECK_CUDA(cudaGetLastError());
+    CHECK_CUDA(cudaDeviceSynchronize());
 }
 
 int transmissionToDisparity(
@@ -117,8 +108,8 @@ int transmissionToDisparity(
     float *d_transmission, *d_disparity;
     size_t pitch;
     
-    CUDA_CHECK(cudaMallocPitch(&d_transmission, &pitch, width * sizeof(float), height));
-    CUDA_CHECK(cudaMallocPitch(&d_disparity, &pitch, width * sizeof(float), height));
+    CHECK_CUDA(cudaMallocPitch(&d_transmission, &pitch, width * sizeof(float), height));
+    CHECK_CUDA(cudaMallocPitch(&d_disparity, &pitch, width * sizeof(float), height));
 
     cv::Mat h_transmission, h_transmission_float, h_disparity, disparity8u;
     h_disparity.create(height, width, CV_32FC1);
@@ -135,7 +126,7 @@ int transmissionToDisparity(
         }
 
         // Upload to GPU
-        CUDA_CHECK(cudaMemcpy2D(
+        CHECK_CUDA(cudaMemcpy2D(
             d_transmission, pitch,
             h_transmission_float.ptr<float>(), h_transmission_float.step,
             width * sizeof(float), height,
@@ -146,7 +137,7 @@ int transmissionToDisparity(
         transmissionToDisparityCUDA(d_transmission, d_disparity, width, height, pitch, pitch, visibility);
 
         // Download from GPU
-        CUDA_CHECK(cudaMemcpy2D(
+        CHECK_CUDA(cudaMemcpy2D(
             h_disparity.ptr<float>(), h_disparity.step,
             d_disparity, pitch,
             width * sizeof(float), height,
@@ -176,8 +167,8 @@ int transmissionToDisparity(
               << " seconds\n";
 
     // Cleanup
-    CUDA_CHECK(cudaFree(d_transmission));
-    CUDA_CHECK(cudaFree(d_disparity));
+    CHECK_CUDA(cudaFree(d_transmission));
+    CHECK_CUDA(cudaFree(d_disparity));
     cap.release();
     writer.release();
 
