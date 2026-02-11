@@ -9,6 +9,7 @@ nvcc \
     defog/transmissionGuidedFiltering.cu \
     defog/inverseHazeLinear.cu \
     transmissionToDisparity.cu \
+    foggyStereoMatching.cu \
     -o ours \
     $(pkg-config --cflags --libs opencv4) \
     -lcudart
