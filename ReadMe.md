@@ -1,3 +1,9 @@
+Compilation and running steps:
+This project follows a similiar structure to the VSSMD original, so the main function is ours.cu
+The compile, cd to /util and run ./compile.sh (simple bash script containing compile command with the required files)
+Then to run, run ./ours
+There are currently no parameters required to be entered in the command line level, but that may change in the future
+
 Motivation: initially taken due to placement at JCI i.e. working with cameras and streams + VAML
 Mention matlab -> c++ converter and why that was not used in this project
 
