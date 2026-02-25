@@ -10,6 +10,7 @@ nvcc \
     defog/inverseHazeLinear.cu \
     transmissionToDisparity.cu \
     foggyStereoMatching.cu \
+    photoInconsistencyCheck.cu \
     -o ours \
     $(pkg-config --cflags --libs opencv4) \
     -lcudart

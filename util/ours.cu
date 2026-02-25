@@ -16,6 +16,7 @@ In the MatLab theres a switch that shouldnt be needed
 #include "defog/He_defogging.cuh"
 #include "transmissionToDisparity.cuh" 
 #include "foggyStereoMatching.cuh"
+#include "photoInconsistencyCheck.cuh"
 
 int main(int argc, char** argv)
 {
@@ -76,7 +77,25 @@ int main(int argc, char** argv)
 
     std::cout << "Stereo disparity written to: " << stereoDisp << "\n";
 
-    // Step 5
+    // Step 4: Photo-inconsistency check
+    std::cout << "photoInconsistencyCheckVideo:\n";
+    std::string photoPath = "../test/testData/output_photo_inconsistency.mp4";
+
+    status = photoInconsistencyCheckVideo(
+        dehazedPath, // left
+        rightVideo, // right
+        stereoDisp,
+        photoPath,
+        5.0f // epsilon
+    );
+
+    if (status != 0) {
+        std::cerr << "photoInconsistencyCheck failed\n";
+        return status;
+    }
+    
+    std::cout << "Photo inconsistency video written to: " << photoPath << "\n";
+    
     
     std::cout << "\rTotal run time: "
     << std::chrono::duration_cast<std::chrono::seconds>(

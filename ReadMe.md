@@ -85,3 +85,20 @@ This step in the smaller functions section:
     end
 Is not implemented at the minute. I'm very worried about performance at the minute and this would make it even worse
 I may try to implement this in the future, especially if the final product has significant pepper noise but thats not a worry at the minute
+
+
+Photoinconsistencycheck:
+replaced
+        //frameD.convertTo(frameD, CV_32F);
+        // crashing here?
+        with 
+                cv::Mat dispGray;
+        if (frameD.channels() == 3)
+            cv::cvtColor(frameD, dispGray, cv::COLOR_BGR2GRAY);
+        else
+            dispGray = frameD;
+
+        dispGray.convertTo(dispGray, CV_32F);
+        //
+
+        as it was crashing
