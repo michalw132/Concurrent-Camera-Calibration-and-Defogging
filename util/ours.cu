@@ -24,11 +24,11 @@ int main(int argc, char** argv)
 
     // Hard-coded paths for now
     std::string leftVideo = "../test/testData/fog_bush_left.mp4";
-    std::string dehazedPath = "../test/testData/output_dehazed.mp4";
-    std::string transmissionPath = "../test/testData/output_transmission.mp4";
-    std::string disparityPath = "../test/testData/output_disparity.mp4";
-    std::string darkPath = "../test/testData/output_dark.mp4";
-    std::string erodedPath = "../test/testData/output_eroded.mp4";
+    std::string dehazedPath = "../test/output/output_dehazed.mp4";
+    std::string transmissionPath = "../test/output/output_transmission.mp4";
+    std::string disparityPath = "../test/output/output_disparity.mp4";
+    std::string darkPath = "../test/output/output_dark.mp4";
+    std::string erodedPath = "../test/output/output_eroded.mp4";
     
     // Camera parameters
     CameraParams cam;
@@ -60,7 +60,7 @@ int main(int argc, char** argv)
 
     // Step 3: Create foggy stereo matching instance
     std::string rightVideo = "../test/testData/fog_bush_right.mp4";
-    std::string stereoDisp = "../test/testData/output_stereo_disparity.mp4";
+    std::string stereoDisp = "../test/output/output_stereo_disparity.mp4";
     std::cout << "foggyStereoMatchingVideo:\n";
     status = foggyStereoMatchingVideo(
         leftVideo,
@@ -79,7 +79,7 @@ int main(int argc, char** argv)
 
     // Step 4: Photo-inconsistency check
     std::cout << "photoInconsistencyCheckVideo:\n";
-    std::string photoPath = "../test/testData/output_photo_inconsistency.mp4";
+    std::string photoPath = "../test/output/output_photo_inconsistency.mp4";
 
     status = photoInconsistencyCheckVideo(
         dehazedPath, // left
