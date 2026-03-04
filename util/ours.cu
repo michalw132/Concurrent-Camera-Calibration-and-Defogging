@@ -23,7 +23,7 @@ int main(int argc, char** argv)
     auto startTime = std::chrono::high_resolution_clock::now();
 
     // Hard-coded paths for now
-    std::string leftVideo = "../test/testData/fog_bush_left.mp4";
+    std::string leftVideo = "../test/testData/left_1.mp4";
     std::string dehazedPath = "../test/output/output_dehazed.mp4";
     std::string transmissionPath = "../test/output/output_transmission.mp4";
     std::string disparityPath = "../test/output/output_disparity.mp4";
@@ -59,7 +59,7 @@ int main(int argc, char** argv)
     std::cout << "Disparity video written to: " << disparityPath << "\n";
 
     // Step 3: Create foggy stereo matching instance
-    std::string rightVideo = "../test/testData/fog_bush_right.mp4";
+    std::string rightVideo = "../test/testData/right_1.mp4";
     std::string stereoDisp = "../test/output/output_stereo_disparity.mp4";
     std::cout << "foggyStereoMatchingVideo:\n";
     status = foggyStereoMatchingVideo(

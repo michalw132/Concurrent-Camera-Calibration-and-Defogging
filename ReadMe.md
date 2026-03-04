@@ -102,3 +102,75 @@ replaced
         //
 
         as it was crashing
+
+
+The issue with the stereo function wasnt the code itself; rather it was the input used. 
+I had used a real video with fog I had found on the internet and then generated a left/right stereo video pair using the below command
+ffmpeg -i fog_bush.mp4 -vf "crop=iw-8:ih:8:0" right.mp4
+
+I thought that this would be sufficient for the purposes of this project but no matter how I changed the stereo function the main sliding window issue
+would just not go away. I thought, well, if it isnt the processing, then maybe its the input data?
+Lo and behold changing the input worked.
+
+I downloaded Virtual KITTI 2 and constructed a left/right video pair using the fog videos they have included
+Not only did this improve the output, but it also improved the performance! (likely tied to the video properties)
+
+Commands used to generate left/right video:
+14 second length - too long
+ffmpeg -framerate 30 -i Scene01/fog/frames/rgb/Camera_0/rgb_%05d.jpg -vf "crop=1242:374:0:0" -c:v libx264 -pix_fmt yuv420p left.mp4
+ffmpeg -framerate 30 -i Scene01/fog/frames/rgb/Camera_1/rgb_%05d.jpg -vf "crop=1242:374:0:0" -c:v libx264 -pix_fmt yuv420p right.mp4
+
+Below is 5 second lenght
+ffmpeg -framerate 30 -i Scene01/fog/frames/rgb/Camera_0/rgb_%05d.jpg -vf "crop=1242:374:0:0" -t 5 -c:v libx264 -pix_fmt yuv420p left.mp4 
+ffmpeg -framerate 30 -i Scene01/fog/frames/rgb/Camera_1/rgb_%05d.jpg -vf "crop=1242:374:0:0" -t 5 -c:v libx264 -pix_fmt yuv420p right.mp4
+
+Old output has been saved locally for analysis in the dissertation.
+Note of console output for previous inneficient input:
+jetsonnano2gb@jetsonnano2gb-desktop:~/project/csc3002_40373624/util$ ./ours 
+He_defogging:
+Video properties:
+Resolution: 1920x1080
+FPS: 30
+Total frames: 171
+Neighborhood size: 5
+Transmission threshold: 0.5
+Processed 171 frames in 162 seconds
+Outputs saved:
+  - Dark channel: ../test/output/output_dark.mp4
+  - Eroded: ../test/output/output_eroded.mp4
+  - Dehazed: ../test/output/output_dehazed.mp4
+  - Transmission: ../test/output/output_transmission.mp4
+transmissionToDisparity:
+Processed 171 frames in 30 seconds
+Disparity video written to: ../test/output/output_disparity.mp4
+foggyStereoMatchingVideo:
+Processed 0 frames in 345 seconds
+Stereo disparity written to: ../test/output/output_stereo_disparity.mp4
+photoInconsistencyCheckVideo:
+Photo inconsistency video written to: ../test/output/output_photo_inconsistency.mp4
+Total run time: 594 seconds
+
+With the new left/right video (both old and new are 5 seconds long + same repo version)
+jetsonnano2gb@jetsonnano2gb-desktop:~/project/csc3002_40373624/util$ ./ours 
+He_defogging:
+Video properties:
+Resolution: 1242x374
+FPS: 30
+Total frames: 150
+Neighborhood size: 5
+Transmission threshold: 0.5
+Processed 150 frames in 42 seconds
+Outputs saved:
+  - Dark channel: ../test/output/output_dark.mp4
+  - Eroded: ../test/output/output_eroded.mp4
+  - Dehazed: ../test/output/output_dehazed.mp4
+  - Transmission: ../test/output/output_transmission.mp4
+transmissionToDisparity:
+Processed 150 frames in 5 seconds
+Disparity video written to: ../test/output/output_disparity.mp4
+foggyStereoMatchingVideo:
+Processed 0 frames in 72 seconds
+Stereo disparity written to: ../test/output/output_stereo_disparity.mp4
+photoInconsistencyCheckVideo:
+Photo inconsistency video written to: ../test/output/output_photo_inconsistency.mp4
+Total run time: 132 seconds
