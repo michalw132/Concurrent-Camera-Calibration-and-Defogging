@@ -48,36 +48,6 @@ __global__ void censusKernel(const uint8_t* img, uint64_t* census, int w, int h)
     census[y * w + x] = bits;
 }
 
-__device__ inline float3 rgb2lab(uint8_t r, uint8_t g, uint8_t b)
-{
-    // RGB to LAB conversion
-    float fr = r / 255.0f;
-    float fg = g / 255.0f;
-    float fb = b / 255.0f;
-    
-    // Approximate LAB, simplified for sake of performance
-    float L = 0.299f * fr + 0.587f * fg + 0.114f * fb;
-    float a = 0.5f * (fr - fg);
-    float b_val = 0.5f * ((fr + fg) / 2.0f - fb);
-    
-    return make_float3(L * 100.0f, a * 100.0f, b_val * 100.0f);
-}
-
-// Compute adaptive support weight for a pixel pair
-__device__ inline float computeWeight(float3 c1, float3 c2, int dx, int dy, 
-                                      float gamma_sim, float gamma_prox)
-{
-    // Color similarity
-    float dc = sqrtf((c1.x - c2.x) * (c1.x - c2.x) + 
-                     (c1.y - c2.y) * (c1.y - c2.y) + 
-                     (c1.z - c2.z) * (c1.z - c2.z));
-    
-    // Spatial proximity
-    float dp = sqrtf((float)(dx * dx + dy * dy));
-    
-    return expf(-dc / gamma_sim - dp / gamma_prox);
-}
-
 // Aggregate cost with adaptive support weights
 // I may have to switch to adaptive weights with box filter for better performance
 __global__ void aggregateCostKernelSlice(const uint8_t* cost_raw,
@@ -218,7 +188,7 @@ __global__ void computeConfidenceWeights(const float* cost, float* weights,
     
     // Compute confidence weight
     float ratio = second_min / (min_val + 1e-6f);
-    float weight = fminf(1.0f, fmaxf(0.003f, ratio - 1.15f));
+    float weight = fminf(1.0f, fmaxf(0.3f, ratio - 1.15f));
     weights[y * w + x] = weight;
 }
 
@@ -237,26 +207,21 @@ __device__ inline float div(const float2* p, int x, int y, int w, int h)
     return dx + dy;
 }
 
-__global__ void pdhgPrimalKernel(float* u, const float* a, const float* L,
-                                 const float2* p, const float2* r,
-                                 const float* weights, float theta,
-                                 int w, int h, float tau)
+__global__ void pdhgPrimalKernel(const float* u, float* u_new, const float* a,
+    const float* L, const float2* p, const float2* r,
+    const float* weights, float theta,
+    int w, int h, float tau)
 {
     int x = blockIdx.x * blockDim.x + threadIdx.x;
     int y = blockIdx.y * blockDim.y + threadIdx.y;
     if (x >= w || y >= h) return;
 
     int idx = y * w + x;
-    
-    // Compute divergence of p and r
     float div_p = div(p, x, y, w, h);
     float div_r = div(r, x, y, w, h);
-    
     float grad_term = L[idx] + weights[idx] * (u[idx] - a[idx]) / theta;
     float new_u = u[idx] - tau * (grad_term + div_p + div_r);
-    
-    // Project to [0, 1]
-    u[idx] = fminf(1.0f, fmaxf(0.0f, new_u));
+    u_new[idx] = fminf(1.0f, fmaxf(0.0f, new_u));
 }
 
 __global__ void pdhgDualKernel(const float* u, float2* p, float2* r,
@@ -367,29 +332,11 @@ __global__ void disparityPostProcessKernel(float* disp, int w, int h, int max_di
 {
     int y = blockIdx.x * blockDim.x + threadIdx.x;
     if (y >= h) return;
-
-    int rowStart = y * w;
-
-    float max_val = disp[rowStart];
-    int max_ind = 0;
-
-    int limit = min(w, max_disp + 1);
-
-    // find max in first max_disp+1 columns
-    for (int x = 0; x < limit; x++) {
-        float v = disp[rowStart + x];
-        if (v > max_val) {
-            max_val = v;
-            max_ind = x;
-        }
-    }
-
-    // fill prefix with max_val
-    for (int x = 0; x < max_ind; x++) {
-        disp[rowStart + x] = max_val;
-    }
+    // Fill invalid left border with the first valid pixel value
+    float firstValid = disp[y * w + max_disp];
+    for (int x = 0; x < max_disp; x++)
+        disp[y * w + x] = firstValid;
 }
-
 
 // Main function
 void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::Mat& weightsOut) //weights out for smaller functions step
@@ -397,16 +344,6 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
     int w = left.cols;
     int h = left.rows;
     size_t imgSize = w * h;
-
-    // Convert to color if needed for adaptive weights
-    cv::Mat leftColor, rightColor;
-    if (left.channels() == 1) {
-        cv::cvtColor(left, leftColor, cv::COLOR_GRAY2BGR);
-        cv::cvtColor(right, rightColor, cv::COLOR_GRAY2BGR);
-    } else {
-        leftColor = left;
-        rightColor = right;
-    }
     
     cv::Mat leftGray, rightGray;
     if (left.channels() == 3) {
@@ -418,22 +355,21 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
     }
 
     // Allocate device memory
-    uint8_t *d_l_gray, *d_r_gray, *d_l_color, *d_r_color;
+    uint8_t *d_l_gray, *d_r_gray;
     uint64_t *d_lc, *d_rc;
     uint8_t *d_cost_raw;
     float *d_cost_agg;
-    float *d_u, *d_a, *d_L, *d_weights;
+    float *d_u, *d_u_new, *d_a, *d_L, *d_weights;
     float2 *d_p, *d_r;
 
     CHECK_CUDA(cudaMalloc(&d_l_gray, imgSize));
     CHECK_CUDA(cudaMalloc(&d_r_gray, imgSize));
-    CHECK_CUDA(cudaMalloc(&d_l_color, imgSize * 3));
-    CHECK_CUDA(cudaMalloc(&d_r_color, imgSize * 3));
     CHECK_CUDA(cudaMalloc(&d_lc, imgSize * sizeof(uint64_t)));
     CHECK_CUDA(cudaMalloc(&d_rc, imgSize * sizeof(uint64_t)));
     CHECK_CUDA(cudaMalloc(&d_cost_raw, imgSize * (MAX_DISP + 1)));
     CHECK_CUDA(cudaMalloc(&d_cost_agg, imgSize * (MAX_DISP + 1) * sizeof(float)));
     CHECK_CUDA(cudaMalloc(&d_u, imgSize * sizeof(float)));
+    CHECK_CUDA(cudaMalloc(&d_u_new, imgSize * sizeof(float)));
     CHECK_CUDA(cudaMalloc(&d_a, imgSize * sizeof(float)));
     CHECK_CUDA(cudaMalloc(&d_L, imgSize * sizeof(float)));
     CHECK_CUDA(cudaMalloc(&d_weights, imgSize * sizeof(float)));
@@ -443,8 +379,6 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
     // Copy input data
     CHECK_CUDA(cudaMemcpy(d_l_gray, leftGray.data, imgSize, cudaMemcpyHostToDevice));
     CHECK_CUDA(cudaMemcpy(d_r_gray, rightGray.data, imgSize, cudaMemcpyHostToDevice));
-    CHECK_CUDA(cudaMemcpy(d_l_color, leftColor.data, imgSize * 3, cudaMemcpyHostToDevice));
-    CHECK_CUDA(cudaMemcpy(d_r_color, rightColor.data, imgSize * 3, cudaMemcpyHostToDevice));
     
     // Initialize arrays
     CHECK_CUDA(cudaMemset(d_L, 0, imgSize * sizeof(float)));
@@ -487,11 +421,9 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
 
     for (int n = 0; n < MAX_OUTER_ITER; n++) {
         for (int inner = 0; inner < MAX_INNER_ITER; inner++) {
-            pdhgPrimalKernel<<<gs, bs>>>(d_u, d_a, d_L, d_p, d_r, d_weights, theta, w, h, tau);
+            pdhgPrimalKernel<<<gs, bs>>>(d_u, d_u_new, d_a, d_L, d_p, d_r, d_weights, theta, w, h, tau);
+            std::swap(d_u, d_u_new);
             pdhgDualKernel<<<gs, bs>>>(d_u, d_p, d_r, w, h, sigma, LAMBDA_S, LAMBDA_T);
-            
-            // if (inner % 10 == 9)
-            //     CHECK_CUDA(cudaDeviceSynchronize()); // reset watchdog
         }
         
         // Pointwise search
@@ -502,7 +434,7 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
         updateLagrangeKernel<<<gs, bs>>>(d_L, d_u, d_a, d_weights, theta, w, h);
         
         // Update theta
-        theta = theta * (1.0f - BETA * (float)n);
+        theta = theta * (1.0f - BETA);
     }
 
     int threads = 128;
@@ -526,10 +458,9 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
 
     // Cleanup
     cudaFree(d_l_gray); cudaFree(d_r_gray);
-    cudaFree(d_l_color); cudaFree(d_r_color);
     cudaFree(d_lc); cudaFree(d_rc);
     cudaFree(d_cost_raw); cudaFree(d_cost_agg);
-    cudaFree(d_u); cudaFree(d_a); cudaFree(d_L);
+    cudaFree(d_u); cudaFree(d_u_new); cudaFree(d_a); cudaFree(d_L);
     cudaFree(d_weights); cudaFree(d_p); cudaFree(d_r);
 }
 
@@ -562,14 +493,6 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
         false
     );
 
-    cv::VideoWriter weightWriter(
-        "../test/testData/output_weights.mp4",
-        cv::VideoWriter::fourcc('m','p','4','v'),
-        fps,
-        cv::Size(w/2, h/2),
-        false
-    );
-
     if (!writer.isOpened()) {
         std::cerr << "Failed to open output video\n";
         return -2;
@@ -581,6 +504,7 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
     while (true) {
         if (!capL.read(frameL) || !capR.read(frameR))
             break;
+        frameCount++;
     
         cv::Mat frameL_small, frameR_small;
         cv::resize(frameL, frameL_small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
@@ -588,13 +512,14 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
     
         foggyStereo(frameL_small, frameR_small, disp, weights);
 
+        //
         cv::Mat disp8;
         disp.convertTo(disp8, CV_8U, 255.0 / MAX_DISP);
         writer.write(disp8);
 
-        cv::Mat weights8;
-        weights.convertTo(weights8, CV_8U, 255.0);
-        weightWriter.write(weights8);
+        // cv::Mat weights8;
+        // weights.convertTo(weights8, CV_8U, 255.0);
+        // weightWriter.write(weights8);
 
         if (visualize) {
             cv::Mat dispColor;
@@ -602,6 +527,7 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
             cv::imshow("Foggy Stereo Disparity", dispColor);
             if (cv::waitKey(1) == 27) break;
         }
+        //
     }
 
     std::cout << "\rProcessed " << frameCount << " frames in "
