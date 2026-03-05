@@ -17,6 +17,7 @@ In the MatLab theres a switch that shouldnt be needed
 #include "transmissionToDisparity.cuh" 
 #include "foggyStereoMatching.cuh"
 #include "photoInconsistencyCheck.cuh"
+#include "atmosphericLightEstimation.cuh"
 
 int main(int argc, char** argv)
 {
@@ -95,7 +96,27 @@ int main(int argc, char** argv)
     }
     
     std::cout << "Photo inconsistency video written to: " << photoPath << "\n";
+
+    // Step 5: atmospheric light estimation
+    std::string atmosphericPath = "../test/output/output_atmospheric_light.mp4";
+    std::cout << "atmosphericLightEstimationVideo:\n";
+
+    status = atmosphericLightEstimationVideo(
+        leftVideo,
+        photoPath,
+        atmosphericPath,
+        64
+    );
+
+    if (status != 0) {
+        std::cerr << "atmosphericLightEstimationVideo failed\n";
+        return status;
+    }
+
+    std::cout << "Atmospheric light video written to: " << atmosphericPath << "\n";
     
+
+    // Step 6: create the asm instances and convert disparity to transmission
     
     std::cout << "\rTotal run time: "
     << std::chrono::duration_cast<std::chrono::seconds>(

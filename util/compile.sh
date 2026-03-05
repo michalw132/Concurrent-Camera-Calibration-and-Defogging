@@ -11,6 +11,7 @@ nvcc \
     transmissionToDisparity.cu \
     foggyStereoMatching.cu \
     photoInconsistencyCheck.cu \
+    atmosphericLightEstimation.cu \
     -o ours \
     $(pkg-config --cflags --libs opencv4) \
     -lcudart
