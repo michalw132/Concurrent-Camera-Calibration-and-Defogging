@@ -9,9 +9,9 @@
 
 // CUDA kernel for computing transmission map
 __global__ void transmissionKernel(const unsigned char* eroded,
-                                   float* transmission,
-                                   float Lr, float Lg, float Lb,
-                                   int width, int height)
+    float* transmission,
+    float Lr, float Lg, float Lb,
+    int width, int height)
 {
     int x = blockIdx.x * blockDim.x + threadIdx.x;
     int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -20,26 +20,9 @@ __global__ void transmissionKernel(const unsigned char* eroded,
         return;
 
     int idx = y * width + x;
-    int colorIdx = idx * 3;
-
-    unsigned char b = eroded[colorIdx + 0];
-    unsigned char g = eroded[colorIdx + 1];
-    unsigned char r = eroded[colorIdx + 2];
-
-    // Normalize by atmospheric light
-    float normR = (float)r / Lr;
-    float normG = (float)g / Lg;
-    float normB = (float)b / Lb;
-
-    // Find dark channel of minimised image
-    float minVal = fminf(normR, fminf(normG, normB));
-
-    // Parameter controlling the amount of haze that is removed
-    // Same as VSSMD but may have to tunr this
+    float minVal = (float)eroded[idx] / 255.0f;
     const float omega = 0.95f;
-
-    float t = 1.0f - omega * minVal;
-    transmission[idx] = t;
+    transmission[idx] = 1.0f - omega * minVal;
 }
 
 
@@ -60,7 +43,7 @@ void computeTransmissionInitial(
 
     // GPU memory alloc
     size_t numPixels = static_cast<size_t>(width) * height;
-    size_t erodedBytes = numPixels * 3;
+    size_t erodedBytes = numPixels * 1;
     size_t transmissionBytes = numPixels * sizeof(float);
 
     unsigned char *d_eroded = nullptr;

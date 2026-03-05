@@ -108,7 +108,7 @@ int He_defogging(
             cv::VideoWriter::fourcc('m','p','4','v'),
             fps,
             cv::Size(frameWidth, frameHeight),
-            false  // grayscale
+            true
         );
 
         if (!writerTransmission.isOpened()) {
@@ -159,7 +159,9 @@ int He_defogging(
 
         // Save transmission map if requested
         if (saveTransmission) {
-            writerTransmission.write(transmission8U);
+            cv::Mat transmission3ch;
+            cv::cvtColor(transmission8U, transmission3ch, cv::COLOR_GRAY2BGR);
+            writerTransmission.write(transmission3ch);
         }
 
         inverseHazeLinear(
