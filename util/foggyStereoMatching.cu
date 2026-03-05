@@ -517,17 +517,12 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
         disp.convertTo(disp8, CV_8U, 255.0 / MAX_DISP);
         writer.write(disp8);
 
-        // cv::Mat weights8;
-        // weights.convertTo(weights8, CV_8U, 255.0);
-        // weightWriter.write(weights8);
-
         if (visualize) {
             cv::Mat dispColor;
             cv::applyColorMap(disp8, dispColor, cv::COLORMAP_JET);
             cv::imshow("Foggy Stereo Disparity", dispColor);
             if (cv::waitKey(1) == 27) break;
         }
-        //
     }
 
     std::cout << "\rProcessed " << frameCount << " frames in "
