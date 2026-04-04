@@ -1,8 +1,8 @@
 Compilation and running steps:
 This project follows a similiar structure to the VSSMD original, so the main function is ours.cu
-The compile, cd to /util and run ./compile.sh (simple bash script containing compile command with the required files)
+To compile, cd to /util and run ./compile.sh (simple bash script containing compile command with the required files)
 Then to run, run ./ours
-There are currently no parameters required to be entered in the command line level, but that may change in the future
+Intermidiate test results can be found in /test/output/
 
 Motivation: initially taken due to placement at JCI i.e. working with cameras and streams + VAML
 Mention matlab -> c++ converter and why that was not used in this project
@@ -27,6 +27,10 @@ Intermediate results:
 each function in He_defogging is tested and an output video is outputted i.e. eroded and transmission map
 can mention resource constraints with the board itself i.e. the compiling and running process is rather long at the minute
 
+
+
+--------------------------------------------
+Below are notes for myself
 Talk about CUDA i.e. experience with C++, mention how it uses the board's GPU, why I chose opencv etc etc...
 
 Foggy Stereo Matching: a big part of the project and the main thing that differentiates this fog removal method from others
@@ -174,3 +178,17 @@ Stereo disparity written to: ../test/output/output_stereo_disparity.mp4
 photoInconsistencyCheckVideo:
 Photo inconsistency video written to: ../test/output/output_photo_inconsistency.mp4
 Total run time: 132 seconds
+
+
+todos outputs:
+remove data_weight 1 and 2 later
+can remove depth, depth_bar, dist_bar, distance
+output_atmospheic_light is completely black
+what to do with output_stereo_weights?
+output_transmission is very blurry
+trans_bar is essentially white and blurry
+trans_refined is corrupted
+
+more todos:
+clean up the compilation warnings
+get rid of timer from transToDistVideo

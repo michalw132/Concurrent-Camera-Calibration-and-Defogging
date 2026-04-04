@@ -72,7 +72,8 @@ int atmosphericLightEstimationVideo(
     const std::string& leftIntensityVideo,
     const std::string& leftColorVideo,
     const std::string& outputPath,
-    int maxDisp)
+    int maxDisp,
+    float l_A[3]) //added for step 6
 {
     cv::VideoCapture capU(leftIntensityVideo);
     cv::VideoCapture capI(leftColorVideo);
@@ -130,9 +131,9 @@ int atmosphericLightEstimationVideo(
         int fullCol    = croppedCol + maxDisp;
 
         cv::Vec3b colorBGR = frameI.at<cv::Vec3b>(croppedRow, fullCol);
-        float lA0 = (float)colorBGR[0];
-        float lA1 = (float)colorBGR[1];
-        float lA2 = (float)colorBGR[2];
+        float lA0 = l_A[0]; //for step 6
+        float lA1 = l_A[1];
+        float lA2 = l_A[2];
 
         fillAtmosphericLightKernel<<<(imgSize + 255) / 256, 256>>>(
             d_output, lA0, lA1, lA2, imgSize);
