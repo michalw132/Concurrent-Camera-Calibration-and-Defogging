@@ -7,6 +7,7 @@ int atmosphericLightEstimationVideo(
     const std::string& leftIntensityVideo,
     const std::string& leftColorVideo,
     const std::string& outputPath,
-    int maxDisp);
+    int maxDisp,
+    float l_A[3]);
 
 #endif // ATMOSPHERIC_LIGHT_ESTIMATION_CUH

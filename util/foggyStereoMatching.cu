@@ -466,10 +466,11 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
 
 // Video processing
 int foggyStereoMatchingVideo(const std::string& leftVideoPath,
-                             const std::string& rightVideoPath,
-                             const std::string& outputPath,
-                             int maxDisparity,
-                             bool visualize)
+    const std::string& rightVideoPath,
+    const std::string& outputPath,
+    const std::string& weightsOutputPath,
+    int maxDisparity,
+    bool visualize)
 {
     auto startTime = std::chrono::high_resolution_clock::now();
     cv::VideoCapture capL(leftVideoPath);
@@ -487,14 +488,15 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
     cv::VideoWriter writer(
         outputPath,
         cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
-        fps,
-        cv::Size(w/2, h/2),
-        // originally cv::Size(w, h),
-        false
-    );
+        fps, cv::Size(w/2, h/2), false);
 
-    if (!writer.isOpened()) {
-        std::cerr << "Failed to open output video\n";
+    cv::VideoWriter weightsWriter(
+        weightsOutputPath,
+        cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
+        fps, cv::Size(w/2, h/2), false);
+
+    if (!writer.isOpened() || !weightsWriter.isOpened()) {
+        std::cerr << "Failed to open output video/s\n";
         return -2;
     }
 
@@ -502,32 +504,37 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
     int frameCount = 0;
 
     while (true) {
-        if (!capL.read(frameL) || !capR.read(frameR))
-            break;
-        frameCount++;
-    
-        cv::Mat frameL_small, frameR_small;
-        cv::resize(frameL, frameL_small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
-        cv::resize(frameR, frameR_small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
-    
-        foggyStereo(frameL_small, frameR_small, disp, weights);
+    if (!capL.read(frameL) || !capR.read(frameR))
+        break;
+    frameCount++;
 
-        //
-        cv::Mat disp8;
-        disp.convertTo(disp8, CV_8U, 255.0 / MAX_DISP);
-        writer.write(disp8);
+    cv::Mat frameL_small, frameR_small;
+    cv::resize(frameL, frameL_small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+    cv::resize(frameR, frameR_small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
 
-        if (visualize) {
-            cv::Mat dispColor;
-            cv::applyColorMap(disp8, dispColor, cv::COLORMAP_JET);
-            cv::imshow("Foggy Stereo Disparity", dispColor);
-            if (cv::waitKey(1) == 27) break;
+    foggyStereo(frameL_small, frameR_small, disp, weights);
+
+    // Write disparity
+    cv::Mat disp8;
+    disp.convertTo(disp8, CV_8U, 255.0 / MAX_DISP);
+    writer.write(disp8);
+
+    // Write weights
+    cv::Mat weights8;
+    weights.convertTo(weights8, CV_8U, 255.0);
+    weightsWriter.write(weights8);
+
+    if (visualize) {
+        cv::Mat dispColor;
+        cv::applyColorMap(disp8, dispColor, cv::COLORMAP_JET);
+        cv::imshow("Foggy Stereo Disparity", dispColor);
+        if (cv::waitKey(1) == 27) break;
         }
     }
 
     std::cout << "\rProcessed " << frameCount << " frames in "
-    << std::chrono::duration_cast<std::chrono::seconds>(
-           std::chrono::high_resolution_clock::now() - startTime).count()
-    << " seconds\n";
+        << std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::high_resolution_clock::now() - startTime).count()
+        << " seconds\n";
     return 0;
 }

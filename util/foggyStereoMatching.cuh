@@ -9,6 +9,7 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp);
 int foggyStereoMatchingVideo(const std::string& leftVideoPath,
                              const std::string& rightVideoPath,
                              const std::string& outputPath,
+                             const std::string& weightsOutputPath,
                              int maxDisparity,
                              bool visualize = false);
 

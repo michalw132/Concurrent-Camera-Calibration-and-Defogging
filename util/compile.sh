@@ -8,10 +8,12 @@ nvcc \
     defog/transmissionInitial.cu \
     defog/transmissionGuidedFiltering.cu \
     defog/inverseHazeLinear.cu \
-    transmissionToDisparity.cu \
     foggyStereoMatching.cu \
     photoInconsistencyCheck.cu \
     atmosphericLightEstimation.cu \
+    classes/atmosScatteringModel.cu \
+    classes/camera.cu \
+    wlsOptimization.cu \
     -o ours \
     $(pkg-config --cflags --libs opencv4) \
-    -lcudart
+    -lcudart -lcusolver -lcusparse
