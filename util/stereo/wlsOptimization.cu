@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <string>
 
-#include "defog/log.cuh"
+#include "../log.cuh"
 
 // Grayscale float conversion
 static void toGrayF32(const cv::Mat& src, cv::Mat& dst)

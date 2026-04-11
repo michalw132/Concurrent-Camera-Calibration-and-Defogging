@@ -9,7 +9,7 @@
 #include "transmissionGuidedFiltering.cuh"
 #include "inverseHazeLinear.cuh"
 
-#include "log.cuh"
+#include "../log.cuh"
 
 int He_defogging(
     const std::string& inputPath,

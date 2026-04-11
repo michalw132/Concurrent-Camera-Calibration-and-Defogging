@@ -1,25 +1,25 @@
 #include <string>
 #include <iostream>
 
-#include "defog/He_defogging.cuh"
-#include "foggyStereoMatching.cuh"
-#include "photoInconsistencyCheck.cuh"
-#include "atmosphericLightEstimation.cuh"
-#include "classes/camera.cuh"
-#include "classes/atmosScatteringModel.cuh"
-#include "wlsOptimization.cuh"
+#include "util/defog/He_defogging.cuh"
+#include "util/stereo/foggyStereoMatching.cuh"
+#include "util/stereo/photoInconsistencyCheck.cuh"
+#include "util/stereo/atmosphericLightEstimation.cuh"
+#include "util/classes/camera.cuh"
+#include "util/classes/atmosScatteringModel.cuh"
+#include "util/stereo/wlsOptimization.cuh"
 
 int main(int argc, char** argv)
 {
     auto startTime = std::chrono::high_resolution_clock::now();
 
     // Hard-coded paths for now
-    std::string leftVideo = "../test/testData/left_1.mp4";
-    std::string dehazedPath = "../test/output/output_dehazed.mp4";
-    std::string transmissionPath = "../test/output/output_transmission.mp4";
-    std::string disparityPath = "../test/output/output_disparity.mp4";
-    std::string darkPath = "../test/output/output_dark.mp4";
-    std::string erodedPath = "../test/output/output_eroded.mp4";
+    std::string leftVideo = "test/testData/left_1.mp4";
+    std::string dehazedPath = "test/output/output_dehazed.mp4";
+    std::string transmissionPath = "test/output/output_transmission.mp4";
+    std::string disparityPath = "test/output/output_disparity.mp4";
+    std::string darkPath = "test/output/output_dark.mp4";
+    std::string erodedPath = "test/output/output_eroded.mp4";
     
     // Camera parameters
     CameraParams cam;
@@ -40,8 +40,8 @@ int main(int argc, char** argv)
     }
 
     // Step 2: Convert transmission to disparity
-    const std::string distancePath = "../test/output/distance.mp4";
-    const std::string depthPath    = "../test/output/depth.mp4";
+    const std::string distancePath = "test/output/distance.mp4";
+    const std::string depthPath    = "test/output/depth.mp4";
 
     CropPixels cropPixels = noCrop();
 
@@ -68,9 +68,9 @@ int main(int argc, char** argv)
     std::cout << "Disparity video written to: " << disparityPath << "\n";
 
     // Step 3: Foggy stereo matching
-    std::string rightVideo = "../test/testData/right_1.mp4";
-    std::string stereoDisp = "../test/output/output_stereo_disparity.mp4";
-    std::string stereoWeights = "../test/output/output_stereo_weights.mp4";
+    std::string rightVideo = "test/testData/right_1.mp4";
+    std::string stereoDisp = "test/output/output_stereo_disparity.mp4";
+    std::string stereoWeights = "test/output/output_stereo_weights.mp4";
     std::cout << "Step 3: foggyStereoMatchingVideo:\n";
     status = foggyStereoMatchingVideo(
         leftVideo, rightVideo,
@@ -84,7 +84,7 @@ int main(int argc, char** argv)
 
     // Step 4: Photo-inconsistency check
     std::cout << "Step 4: photoInconsistencyCheckVideo:\n";
-    std::string photoPath = "../test/output/output_photo_inconsistency.mp4";
+    std::string photoPath = "test/output/output_photo_inconsistency.mp4";
 
     status = photoInconsistencyCheckVideo(
         dehazedPath, // left
@@ -102,7 +102,7 @@ int main(int argc, char** argv)
     std::cout << "Photo inconsistency video written to: " << photoPath << "\n";
 
     // Step 5: atmospheric light estimation
-    std::string atmosphericPath = "../test/output/output_atmospheric_light.mp4";
+    std::string atmosphericPath = "test/output/output_atmospheric_light.mp4";
     std::cout << "Step 5: atmosphericLightEstimationVideo:\n";
 
     float l_A[3] = {0.f, 0.f, 0.f};
@@ -126,7 +126,7 @@ int main(int argc, char** argv)
     AtmosScatteringModel asm_model = makeAtmosScatteringModel(visibility, l_A);
     std::cout << "Step 6\n";
 
-    const std::string depthBarPath = "../test/output/depth_bar.mp4";
+    const std::string depthBarPath = "test/output/depth_bar.mp4";
     std::cout << "dispToDepthVideo:\n";
     status = dispToDepthVideo(disparityPath, depthBarPath, cam);
     if (status != 0) {
@@ -134,7 +134,7 @@ int main(int argc, char** argv)
         return status;
     }
 
-    const std::string distBarPath = "../test/output/dist_bar.mp4";
+    const std::string distBarPath = "test/output/dist_bar.mp4";
     std::cout << "depthToDistVideo:\n";
     status = depthToDistVideo(depthBarPath, distBarPath, cam, cropPixels);
     if (status != 0) {
@@ -142,7 +142,7 @@ int main(int argc, char** argv)
         return status;
     }
 
-    const std::string transBarPath = "../test/output/trans_bar.mp4";
+    const std::string transBarPath = "test/output/trans_bar.mp4";
     std::cout << "distToTransVideo:\n";
     status = distToTransVideo(distBarPath, transBarPath, asm_model);
     if (status != 0) {
@@ -155,10 +155,10 @@ int main(int argc, char** argv)
 
     // Step 7: Transmission refinement + invert fog model
     std::cout << "Step 7\n";
-    const std::string dw1Path    = "../test/output/data_weight1.mp4";
-    const std::string dw2Path    = "../test/output/data_weight2.mp4";
-    const std::string transRefined = "../test/output/trans_refined.mp4";//this is corrupted
-    const std::string outputFinal  = "../test/output/output_final.mp4";
+    const std::string dw1Path    = "test/output/data_weight1.mp4";
+    const std::string dw2Path    = "test/output/data_weight2.mp4";
+    const std::string transRefined = "test/output/trans_refined.mp4";//this is corrupted
+    const std::string outputFinal  = "test/output/output_final.mp4";
 
     std::cout << "computeDataWeightsVideo:\n";
     status = computeDataWeightsVideo(

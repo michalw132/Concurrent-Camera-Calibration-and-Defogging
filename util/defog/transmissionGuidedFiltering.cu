@@ -3,7 +3,7 @@
 #include <vector>
 #include <cuda_runtime.h>
 
-#include "log.cuh"
+#include "../log.cuh"
 
 // CUDA kernel for computing linear coefficients a and b
 __global__ void computeCoefficientsKernel(const float* mean_I,

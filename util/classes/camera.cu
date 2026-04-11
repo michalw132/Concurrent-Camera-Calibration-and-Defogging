@@ -1,5 +1,5 @@
 #include "camera.cuh"
-#include "../defog/log.cuh"
+#include "../log.cuh"
 #include <opencv2/opencv.hpp>
 #include <cuda_runtime.h>
 #include <iostream>

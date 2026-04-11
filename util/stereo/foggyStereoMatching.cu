@@ -6,7 +6,7 @@
 #include <math.h>
 
 #include "foggyStereoMatching.cuh"
-#include "defog/log.cuh"
+#include "../log.cuh"
 
 // Config parameters, will likely have to tweak these
 constexpr int CENSUS_WIN = 7;

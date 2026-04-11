@@ -7,7 +7,7 @@
 #include <thrust/sort.h>
 #include <thrust/execution_policy.h>
 
-#include "log.cuh"
+#include "../log.cuh"
 
 // Estimate atmospheric light using the RF method (median-based)
 
