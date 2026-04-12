@@ -13,8 +13,18 @@ int main(int argc, char** argv)
 {
     auto startTime = std::chrono::high_resolution_clock::now();
 
-    // Hard-coded paths for now
-    std::string leftVideo = "test/testData/left_1.mp4";
+    // Ensure exactly 2 arguments are provided
+    if (argc != 3)
+    {
+        std::cerr << "Usage: " << argv[0] << " <left_video_path> <right_video_path>" << std::endl;
+        std::cerr << "Example: ./ours test/testData/left_1.mp4 test/testData/right_1.mp4" << std::endl;
+        return 1;
+    }
+
+    // Get input paths from aguements
+    std::string leftVideo = argv[1];
+    std::string rightVideo = argv[2];
+
     std::string dehazedPath = "test/output/output_dehazed.mp4";
     std::string transmissionPath = "test/output/output_transmission.mp4";
     std::string disparityPath = "test/output/output_disparity.mp4";
@@ -68,7 +78,6 @@ int main(int argc, char** argv)
     std::cout << "Disparity video written to: " << disparityPath << "\n";
 
     // Step 3: Foggy stereo matching
-    std::string rightVideo = "test/testData/right_1.mp4";
     std::string stereoDisp = "test/output/output_stereo_disparity.mp4";
     std::string stereoWeights = "test/output/output_stereo_weights.mp4";
     std::cout << "Step 3: foggyStereoMatchingVideo:\n";
