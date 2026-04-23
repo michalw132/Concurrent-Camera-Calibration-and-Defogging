@@ -129,8 +129,6 @@ void computeAtmosphericLightRF(const cv::Mat& darkChannel,
               (height + block.y - 1) / block.y);
 
     computeGrayscaleKernel<<<grid, block>>>(d_src, d_gray, width, height);
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Extract grayscale values at brightest indices
     int extractThreads = 256;
@@ -142,8 +140,6 @@ void computeAtmosphericLightRF(const cv::Mat& darkChannel,
         d_brightest_gray,
         brightest_pixels_count
     );
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download grayscale values to find median on CPU
     std::vector<unsigned char> h_brightest_gray(brightest_pixels_count);

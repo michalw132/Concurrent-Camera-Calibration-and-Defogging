@@ -78,8 +78,6 @@ void computeTransmissionInitial(
         width,
         height
     );
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download transmission map
     CHECK_CUDA(cudaMemcpy(

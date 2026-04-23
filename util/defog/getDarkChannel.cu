@@ -122,8 +122,6 @@ void computeDarkChannel(
         height,
         radius
     );
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download dark channel
     CHECK_CUDA(cudaMemcpy(

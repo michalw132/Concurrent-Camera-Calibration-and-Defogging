@@ -163,8 +163,6 @@ static int runSingleChannelVideo(
             cudaMemcpyHostToDevice));
 
         kernel(d_in, d_out, width, height, pitch_in, pitch_out, crop);
-        CHECK_CUDA(cudaGetLastError());
-        CHECK_CUDA(cudaDeviceSynchronize());
 
         CHECK_CUDA(cudaMemcpy2D(
             h_out.ptr<float>(), h_out.step,

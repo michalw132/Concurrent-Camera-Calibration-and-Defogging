@@ -401,7 +401,6 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
                                             w, h, MAX_DISP, d,
                                             GAMMA_SIMILARITY, GAMMA_PROXIMITY, SUPPORT_WIN);
     }
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Step 4: Winner-takes-all
     wtaKernel<<<gs, bs>>>(d_cost_agg, d_a, w, h, MAX_DISP);
@@ -442,8 +441,6 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
 
     disparityPostProcessKernel<<<blocks, threads>>>(
         d_u, w, h, MAX_DISP);
-
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     disp.create(h, w, CV_32F);
     CHECK_CUDA(cudaMemcpy(disp.data, d_u, imgSize * sizeof(float), cudaMemcpyDeviceToHost));

@@ -143,7 +143,7 @@ int He_defogging(
 
         cv::Mat transmissionRefined;
         // Adjust the window size and epsilon values (last two in below function) as needed
-        computeTransmissionGuided(transmissionInitial, frame, transmissionRefined, 60, 0.0001f);
+        computeTransmissionGuided(transmissionInitial, frame, transmissionRefined, 30, 0.0001f);
 
         cv::min(cv::max(transmissionRefined, 0.0f), 1.0f, transmissionClipped);
 
@@ -191,7 +191,6 @@ int He_defogging(
     if (saveTransmission) {
         writerTransmission.release();
     }
-    cudaDeviceReset();
 
     return 0;
 }

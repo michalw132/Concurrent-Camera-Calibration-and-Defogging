@@ -17,3 +17,5 @@ nvcc \
     -o ours \
     $(pkg-config --cflags --libs opencv4) \
     -lcudart -lcusolver -lcusparse --use_fast_math
+
+./ours test/testData/left_1.mp4 test/testData/right_1.mp4

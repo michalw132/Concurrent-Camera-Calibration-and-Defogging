@@ -112,8 +112,6 @@ void inverseHazeLinear(
         height,
         t_thresh
     );
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download result
     CHECK_CUDA(cudaMemcpy(R.data, d_R, imageBytes, cudaMemcpyDeviceToHost));
