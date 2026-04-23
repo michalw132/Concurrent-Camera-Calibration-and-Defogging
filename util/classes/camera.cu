@@ -179,11 +179,6 @@ static int runSingleChannelVideo(
         writer.write(h_out8u);
     }
 
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::high_resolution_clock::now() - t0).count();
-    std::cout << "\rProcessed " << frameIdx << " frames in "
-              << elapsed << " seconds\n";
-
     CHECK_CUDA(cudaFree(d_in));
     CHECK_CUDA(cudaFree(d_out));
     cap.release();

@@ -50,13 +50,6 @@ int He_defogging(
     if (fps <= 0 || std::isnan(fps)) fps = 30.0;
     int totalFrames = static_cast<int>(cap.get(cv::CAP_PROP_FRAME_COUNT));
 
-    std::cout << "Video properties:\n";
-    std::cout << "Resolution: " << frameWidth << "x" << frameHeight << "\n";
-    std::cout << "FPS: " << fps << "\n";
-    std::cout << "Total frames: " << totalFrames << "\n";
-    std::cout << "Neighborhood size: " << neighborhoodSize << "\n";
-    std::cout << "Transmission threshold: " << t_thresh << "\n";
-
     auto startTime = std::chrono::high_resolution_clock::now();
 
     // Create video writers for outputs
@@ -189,23 +182,6 @@ int He_defogging(
 
         // Dehazed
         writerDehazed.write(dehazedOutput);
-
-        // Progress indicator
-        if (frameCount % 30 == 0 || frameCount == totalFrames) {
-            std::cout << "Processed " << frameCount << "/" << totalFrames << " frames\r" << std::flush;
-        }
-    }
-
-    std::cout << "\rProcessed " << frameCount << " frames in "
-              << std::chrono::duration_cast<std::chrono::seconds>(
-                     std::chrono::high_resolution_clock::now() - startTime).count()
-              << " seconds\n";
-    std::cout << "Outputs saved:\n";
-    std::cout << "  - Dark channel: " << outputDarkPath << "\n";
-    std::cout << "  - Eroded: " << outputErodedPath << "\n";
-    std::cout << "  - Dehazed: " << outputDehazedPath << "\n";
-    if (saveTransmission) {
-        std::cout << "  - Transmission: " << outputTransmissionPath << "\n";
     }
 
     cap.release();

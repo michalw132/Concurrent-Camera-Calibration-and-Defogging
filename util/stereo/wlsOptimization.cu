@@ -45,7 +45,7 @@ void computeAffinitiesKernel(
 
     const int idx = y * width + x;
 
-    const float MAX_ABS_AFFINITY = 50.0f;
+    const float MAX_ABS_AFFINITY = 1.0f; //50.0f originally
     const float MIN_DENOM = 1e-3f;
 
     if (y < height - 1) {
@@ -138,7 +138,8 @@ void buildDiagAndRhsKernel(
     }
 
     diag[i] = d;
-    rhs[i] = d1 * in1[i] + d2 * in2[i];
+    // Use in1 as the weak prior instead of pulling toward 0
+    rhs[i] = d1 * in1[i] + d2 * in2[i] + reg * in1[i];
 }
 
 // initialize solution x = rhs / diag
@@ -191,8 +192,7 @@ void jacobiIterationKernel(
     float val = (1.0f - omega) * xOld[i] + omega * xJacobi;
 
     if (!isfinite(val)) val = 0.0f;
-    val = fminf(1.0f, fmaxf(0.0f, val));
-
+    val = fminf(1.0f, fmaxf(0.25f, val));
     xNew[i] = val;
 }
 
@@ -241,7 +241,7 @@ void dataWeightsKernel(
     const float wv = w[idx];
     const float bv = b[idx];
     dw1[idx] = (1.0f - wv) * bv;
-    dw2[idx] = wv * (1.0f - bv);
+    dw2[idx] = 0.15f * wv * (1.0f - bv);
 }
 
 static int wlsOptimizationFrameIterative(
@@ -271,19 +271,6 @@ static int wlsOptimizationFrameIterative(
         std::cerr << "wlsOptimizationFrameIterative: frame size mismatch\n";
         return -1;
     }
-
-    // if (in1GrayF32.cols != width || in1GrayF32.rows != height ||
-    //     dataWeight1GrayF32.cols != width || dataWeight1GrayF32.rows != height ||
-    //     in2GrayF32.cols != width || in2GrayF32.rows != height ||
-    //     dataWeight2GrayF32.cols != width || dataWeight2GrayF32.rows != height) {
-    //     std::cerr << "wlsOptimizationFrameIterative: frame size mismatch\n";
-    //     std::cerr << "  guidance : " << width << "x" << height << "\n";
-    //     std::cerr << "  in1      : " << in1GrayF32.cols << "x" << in1GrayF32.rows << "\n";
-    //     std::cerr << "  dw1      : " << dataWeight1GrayF32.cols << "x" << dataWeight1GrayF32.rows << "\n";
-    //     std::cerr << "  in2      : " << in2GrayF32.cols << "x" << in2GrayF32.rows << "\n";
-    //     std::cerr << "  dw2      : " << dataWeight2GrayF32.cols << "x" << dataWeight2GrayF32.rows << "\n";
-    //     return -1;
-    // } //remove later
 
     float *d_guidance = nullptr, *d_dx = nullptr, *d_dy = nullptr, *d_colMin = nullptr;
     float *d_in1 = nullptr, *d_dw1 = nullptr, *d_in2 = nullptr, *d_dw2 = nullptr;
@@ -323,7 +310,7 @@ static int wlsOptimizationFrameIterative(
     const int blocks1d = (k + threads1d - 1) / threads1d;
 
     const float small_num = 1e-3f;
-    const float reg = 1e-2f;
+    const float reg = 0.1f;
     const int maxIters = 120;
     const float omega = 0.8f;
 
@@ -494,19 +481,7 @@ int wlsOptimizationVideo(
         cv::Mat result8u;
         refinedTransmission.convertTo(result8u, CV_8U, 255.0);
         writer.write(result8u);
-
-        ++frameIdx;
-        if (frameIdx % 10 == 0) {
-            std::cout << "\rProcessing: " << frameIdx
-                      << "/" << totalFrames << std::flush;
-        }
     }
-
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::high_resolution_clock::now() - t0).count();
-
-    std::cout << "\rProcessed " << frameIdx << " frames in "
-              << elapsed << " seconds\n";
 
     writer.release();
     return 0;
@@ -586,17 +561,7 @@ int computeDataWeightsVideo(
 
         writerDW1.write(out1_8u);
         writerDW2.write(out2_8u);
-
-        ++frameIdx;
-        if (frameIdx % 30 == 0) {
-            std::cout << "\rProcessing: " << frameIdx << "/" << totalFrames << std::flush;
-        }
     }
-
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::high_resolution_clock::now() - t0).count();
-
-    std::cout << "\rProcessed " << frameIdx << " frames in " << elapsed << " seconds\n";
 
     CHECK_CUDA(cudaFree(d_w));
     CHECK_CUDA(cudaFree(d_b));

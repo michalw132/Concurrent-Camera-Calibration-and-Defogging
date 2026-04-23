@@ -12,8 +12,8 @@
 constexpr int CENSUS_WIN = 7;
 constexpr int MAX_DISP = 32; // 64 for better quality
 constexpr int SUPPORT_WIN = 5; // Adaptive support window size, reduce to 3 if perfomance still poor
-constexpr int MAX_OUTER_ITER = 10; // Don't go any lower than 10
-constexpr int MAX_INNER_ITER = 10;
+constexpr int MAX_OUTER_ITER = 5; // Don't go any lower than 10
+constexpr int MAX_INNER_ITER = 5;
 
 // Cost aggregation parameters
 constexpr float GAMMA_SIMILARITY = 5.0f;
@@ -532,9 +532,5 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
         }
     }
 
-    std::cout << "\rProcessed " << frameCount << " frames in "
-        << std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::high_resolution_clock::now() - startTime).count()
-        << " seconds\n";
     return 0;
 }

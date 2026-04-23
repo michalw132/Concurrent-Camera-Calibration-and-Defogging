@@ -86,9 +86,9 @@ void computeDarkChannel(
 
     // GPU memory alloc
     size_t numPixels = static_cast<size_t>(width) * height;
-    size_t srcBytes    = numPixels * 3;
+    size_t srcBytes = numPixels * 3;
     size_t erodedBytes = numPixels * 3;
-    size_t darkBytes   = numPixels;
+    size_t darkBytes = numPixels;
 
     unsigned char *d_src = nullptr;
     unsigned char *d_eroded = nullptr;

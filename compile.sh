@@ -16,4 +16,4 @@ nvcc \
     util/stereo/wlsOptimization.cu \
     -o ours \
     $(pkg-config --cflags --libs opencv4) \
-    -lcudart -lcusolver -lcusparse
+    -lcudart -lcusolver -lcusparse --use_fast_math
