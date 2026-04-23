@@ -209,21 +209,22 @@ int main(int argc, char** argv)
 
     status = foggyToClearVideo(
         leftVideo,
-        transRefined,//transmissionPath,//transRefined, //change if need be 
+        transRefined,
         outputFinal,
         asm_model,
         true,
-        false); //changed to true if need be
+        false);
     if (status != 0) {
         std::cerr << "foggyToClearVideo failed\n";
         return status;
     }
-    std::cout << "Final output written to: " << outputFinal << "\n"; //change this to ultimate output path
 
     std::cout << "\rStep 7 time: " << std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::high_resolution_clock::now() - time).count() << " seconds\n";
 
     std::cout << "\rTotal run time: " << std::chrono::duration_cast<std::chrono::seconds>(
            std::chrono::high_resolution_clock::now() - startTime).count() << " seconds\n";
+
+    std::cout << "Final output written to: " << outputFinal << "\n";
     return 0;
 }
