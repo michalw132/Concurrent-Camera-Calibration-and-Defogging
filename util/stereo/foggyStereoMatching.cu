@@ -6,14 +6,14 @@
 #include <math.h>
 
 #include "foggyStereoMatching.cuh"
-#include "defog/log.cuh"
+#include "../log.cuh"
 
 // Config parameters, will likely have to tweak these
 constexpr int CENSUS_WIN = 7;
 constexpr int MAX_DISP = 32; // 64 for better quality
 constexpr int SUPPORT_WIN = 5; // Adaptive support window size, reduce to 3 if perfomance still poor
-constexpr int MAX_OUTER_ITER = 10; // Don't go any lower than 10
-constexpr int MAX_INNER_ITER = 10;
+constexpr int MAX_OUTER_ITER = 5; // Don't go any lower than 10
+constexpr int MAX_INNER_ITER = 5;
 
 // Cost aggregation parameters
 constexpr float GAMMA_SIMILARITY = 5.0f;
@@ -401,7 +401,6 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
                                             w, h, MAX_DISP, d,
                                             GAMMA_SIMILARITY, GAMMA_PROXIMITY, SUPPORT_WIN);
     }
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Step 4: Winner-takes-all
     wtaKernel<<<gs, bs>>>(d_cost_agg, d_a, w, h, MAX_DISP);
@@ -442,8 +441,6 @@ void foggyStereo(const cv::Mat& left, const cv::Mat& right, cv::Mat& disp, cv::M
 
     disparityPostProcessKernel<<<blocks, threads>>>(
         d_u, w, h, MAX_DISP);
-
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     disp.create(h, w, CV_32F);
     CHECK_CUDA(cudaMemcpy(disp.data, d_u, imgSize * sizeof(float), cudaMemcpyDeviceToHost));
@@ -532,9 +529,5 @@ int foggyStereoMatchingVideo(const std::string& leftVideoPath,
         }
     }
 
-    std::cout << "\rProcessed " << frameCount << " frames in "
-        << std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::high_resolution_clock::now() - startTime).count()
-        << " seconds\n";
     return 0;
 }

@@ -3,7 +3,7 @@
 #include <vector>
 #include <cuda_runtime.h>
 
-#include "log.cuh"
+#include "../log.cuh"
 
 // This will compute the transmission map using the dark channel of normalized hazy image
 
@@ -78,8 +78,6 @@ void computeTransmissionInitial(
         width,
         height
     );
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download transmission map
     CHECK_CUDA(cudaMemcpy(

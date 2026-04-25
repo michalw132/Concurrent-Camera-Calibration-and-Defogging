@@ -7,6 +7,7 @@
 #include <iostream>
 #include <vector>
 #include <cmath>
+#include <algorithm>
 
 #define BLOCK 16
 
@@ -34,8 +35,8 @@ void extractCroppedKernel(
 __global__
 void fillAtmosphericLightKernel(
     float* output,
-    float  lA0, float lA1, float lA2,
-    int    size)
+    float lA0, float lA1, float lA2,
+    int size)
 {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= size) return;
@@ -64,7 +65,7 @@ static int findAtmosphericLightIndex(
     int medianPos = (int)std::ceil(smallestDispsCount / 2.0) - 1; 
     medianPos = std::max(0, std::min(medianPos, smallestDispsCount - 1));
 
-    int chosenFlatIdx = d_idx[medianPos];
+    int chosenFlatIdx = d_idx[croppedSize - 1 - medianPos];
     return chosenFlatIdx;
 }
 
@@ -73,7 +74,7 @@ int atmosphericLightEstimationVideo(
     const std::string& leftColorVideo,
     const std::string& outputPath,
     int maxDisp,
-    float l_A[3]) //added for step 6
+    float l_A[3])
 {
     cv::VideoCapture capU(leftIntensityVideo);
     cv::VideoCapture capI(leftColorVideo);
@@ -101,6 +102,9 @@ int atmosphericLightEstimationVideo(
     cudaMalloc(&d_output, imgSize * 3 * sizeof(float));
 
     cv::Mat frameU, frameI;
+    
+    bool isFirstFrame = true;
+    float lA0, lA1, lA2;
 
     while (capU.read(frameU) && capI.read(frameI))
     {
@@ -124,19 +128,39 @@ int atmosphericLightEstimationVideo(
 
         cudaDeviceSynchronize();
 
-        int flatIdx = findAtmosphericLightIndex(d_luCropped, croppedSize, 0.001f);
+        // Only compute atmospheric light on first frame
+        if (isFirstFrame)
+        {
+            int flatIdx = findAtmosphericLightIndex(d_luCropped, croppedSize, 0.001f);
 
-        int croppedRow = flatIdx / croppedWidth;
-        int croppedCol = flatIdx % croppedWidth;
-        int fullCol    = croppedCol + maxDisp;
+            int croppedRow = flatIdx / croppedWidth;
+            int croppedCol = flatIdx % croppedWidth;
+            int fullCol    = croppedCol + maxDisp;
 
-        cv::Vec3b colorBGR = frameI.at<cv::Vec3b>(croppedRow, fullCol);
-        float lA0 = l_A[0]; //for step 6
-        float lA1 = l_A[1];
-        float lA2 = l_A[2];
+            cv::Vec3b colorBGR = frameI.at<cv::Vec3b>(croppedRow, fullCol);
 
+            lA0 = static_cast<float>(colorBGR[0]) / 255.0f;
+            lA1 = static_cast<float>(colorBGR[1]) / 255.0f;
+            lA2 = static_cast<float>(colorBGR[2]) / 255.0f;
+
+            lA0 = std::max(0.6f, std::min(lA0, 0.95f));
+            lA1 = std::max(0.6f, std::min(lA1, 0.95f));
+            lA2 = std::max(0.6f, std::min(lA2, 0.95f));
+            
+            l_A[0] = lA0;
+            l_A[1] = lA1;
+            l_A[2] = lA2;
+            
+            isFirstFrame = false;
+        }
+
+        // Visualize using the atmospheric light value
         fillAtmosphericLightKernel<<<(imgSize + 255) / 256, 256>>>(
-            d_output, lA0, lA1, lA2, imgSize);
+            d_output,
+            lA0 * 255.0f,
+            lA1 * 255.0f,
+            lA2 * 255.0f,
+            imgSize);
 
         cudaDeviceSynchronize();
 

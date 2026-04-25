@@ -1,5 +1,5 @@
 #include "camera.cuh"
-#include "../defog/log.cuh"
+#include "../log.cuh"
 #include <opencv2/opencv.hpp>
 #include <cuda_runtime.h>
 #include <iostream>
@@ -163,8 +163,6 @@ static int runSingleChannelVideo(
             cudaMemcpyHostToDevice));
 
         kernel(d_in, d_out, width, height, pitch_in, pitch_out, crop);
-        CHECK_CUDA(cudaGetLastError());
-        CHECK_CUDA(cudaDeviceSynchronize());
 
         CHECK_CUDA(cudaMemcpy2D(
             h_out.ptr<float>(), h_out.step,
@@ -178,11 +176,6 @@ static int runSingleChannelVideo(
         h_out.convertTo(h_out8u, CV_8U, 255.0);
         writer.write(h_out8u);
     }
-
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::high_resolution_clock::now() - t0).count();
-    std::cout << "\rProcessed " << frameIdx << " frames in "
-              << elapsed << " seconds\n";
 
     CHECK_CUDA(cudaFree(d_in));
     CHECK_CUDA(cudaFree(d_out));

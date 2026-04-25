@@ -3,7 +3,7 @@
 #include <vector>
 #include <cuda_runtime.h>
 
-#include "log.cuh"
+#include "../log.cuh"
 
 // This will compute the dark channel of input image with respect to a square neighborhood patch using erosion
 
@@ -86,9 +86,9 @@ void computeDarkChannel(
 
     // GPU memory alloc
     size_t numPixels = static_cast<size_t>(width) * height;
-    size_t srcBytes    = numPixels * 3;
+    size_t srcBytes = numPixels * 3;
     size_t erodedBytes = numPixels * 3;
-    size_t darkBytes   = numPixels;
+    size_t darkBytes = numPixels;
 
     unsigned char *d_src = nullptr;
     unsigned char *d_eroded = nullptr;
@@ -122,8 +122,6 @@ void computeDarkChannel(
         height,
         radius
     );
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download dark channel
     CHECK_CUDA(cudaMemcpy(

@@ -83,11 +83,16 @@ void foggyToClearKernel(
         t = fmaxf(t, t_lb);
     }
 
-    t = fmaxf(t, 1e-6f);
+    t = fmaxf(t, 0.2f);
 
     float c0 = (foggy[3*idx+0] - atmos0) / t + atmos0;
     float c1 = (foggy[3*idx+1] - atmos1) / t + atmos1;
     float c2 = (foggy[3*idx+2] - atmos2) / t + atmos2;
+
+    float exposure = 1.25f;
+    c0 *= exposure;
+    c1 *= exposure;
+    c2 *= exposure;
 
     if (clamp)
     {
@@ -340,16 +345,7 @@ int transToDistVideo(const std::string& transmissionVideo, const std::string& ou
 
         result.convertTo(result8u, CV_8U, 255.0);
         writer.write(result8u);
-
-        if (++frameIdx % 30 == 0)
-            std::cout << "\rProcessing: " << frameIdx
-                      << "/" << totalFrames << std::flush;
     }
-
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::high_resolution_clock::now() - t0).count();
-    std::cout << "\rProcessed " << frameIdx << " frames in "
-              << elapsed << " seconds\n";
 
     cudaFree(d_trans);
     cudaFree(d_dist);

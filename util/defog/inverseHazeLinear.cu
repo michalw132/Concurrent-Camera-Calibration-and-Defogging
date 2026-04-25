@@ -3,7 +3,7 @@
 #include <vector>
 #include <cuda_runtime.h>
 
-#include "log.cuh"
+#include "../log.cuh"
 
 // CUDA kernel for inverse haze linear model
 __global__ void inverseHazeLinearKernel(
@@ -112,8 +112,6 @@ void inverseHazeLinear(
         height,
         t_thresh
     );
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download result
     CHECK_CUDA(cudaMemcpy(R.data, d_R, imageBytes, cudaMemcpyDeviceToHost));

@@ -9,7 +9,7 @@
 #include "transmissionGuidedFiltering.cuh"
 #include "inverseHazeLinear.cuh"
 
-#include "log.cuh"
+#include "../log.cuh"
 
 int He_defogging(
     const std::string& inputPath,
@@ -49,13 +49,6 @@ int He_defogging(
     double fps = cap.get(cv::CAP_PROP_FPS);
     if (fps <= 0 || std::isnan(fps)) fps = 30.0;
     int totalFrames = static_cast<int>(cap.get(cv::CAP_PROP_FRAME_COUNT));
-
-    std::cout << "Video properties:\n";
-    std::cout << "Resolution: " << frameWidth << "x" << frameHeight << "\n";
-    std::cout << "FPS: " << fps << "\n";
-    std::cout << "Total frames: " << totalFrames << "\n";
-    std::cout << "Neighborhood size: " << neighborhoodSize << "\n";
-    std::cout << "Transmission threshold: " << t_thresh << "\n";
 
     auto startTime = std::chrono::high_resolution_clock::now();
 
@@ -150,7 +143,7 @@ int He_defogging(
 
         cv::Mat transmissionRefined;
         // Adjust the window size and epsilon values (last two in below function) as needed
-        computeTransmissionGuided(transmissionInitial, frame, transmissionRefined, 60, 0.0001f);
+        computeTransmissionGuided(transmissionInitial, frame, transmissionRefined, 30, 0.0001f);
 
         cv::min(cv::max(transmissionRefined, 0.0f), 1.0f, transmissionClipped);
 
@@ -189,23 +182,6 @@ int He_defogging(
 
         // Dehazed
         writerDehazed.write(dehazedOutput);
-
-        // Progress indicator
-        if (frameCount % 30 == 0 || frameCount == totalFrames) {
-            std::cout << "Processed " << frameCount << "/" << totalFrames << " frames\r" << std::flush;
-        }
-    }
-
-    std::cout << "\rProcessed " << frameCount << " frames in "
-              << std::chrono::duration_cast<std::chrono::seconds>(
-                     std::chrono::high_resolution_clock::now() - startTime).count()
-              << " seconds\n";
-    std::cout << "Outputs saved:\n";
-    std::cout << "  - Dark channel: " << outputDarkPath << "\n";
-    std::cout << "  - Eroded: " << outputErodedPath << "\n";
-    std::cout << "  - Dehazed: " << outputDehazedPath << "\n";
-    if (saveTransmission) {
-        std::cout << "  - Transmission: " << outputTransmissionPath << "\n";
     }
 
     cap.release();
@@ -215,7 +191,6 @@ int He_defogging(
     if (saveTransmission) {
         writerTransmission.release();
     }
-    cudaDeviceReset();
 
     return 0;
 }

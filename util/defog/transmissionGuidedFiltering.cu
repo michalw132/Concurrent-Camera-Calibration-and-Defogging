@@ -3,7 +3,7 @@
 #include <vector>
 #include <cuda_runtime.h>
 
-#include "log.cuh"
+#include "../log.cuh"
 
 // CUDA kernel for computing linear coefficients a and b
 __global__ void computeCoefficientsKernel(const float* mean_I,
@@ -139,8 +139,6 @@ void computeTransmissionGuided(
     computeCoefficientsKernel<<<grid, block>>>(
         d_mean_I, d_mean_t, d_mean_It, d_mean_II,
         d_a, d_b, epsilon, width, height);
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download coefficients to compute their means on CPU
     cv::Mat a(height, width, CV_32FC1);
@@ -160,8 +158,6 @@ void computeTransmissionGuided(
     // Apply coefficients to get refined transmission
     applyCoefficientsKernel<<<grid, block>>>(
         d_mean_a, d_mean_b, d_I, d_t_refined, width, height);
-    CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaDeviceSynchronize());
 
     // Download refined transmission map
     CHECK_CUDA(cudaMemcpy(
