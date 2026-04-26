@@ -4,15 +4,22 @@ This repository stores the C++/CUDA implementation of the method described in it
 The method combines monocular defogging with stereo matching to obtain complementary information, which is then refined through optimisation to produce a consistent transmission map. This refined estimate is used to invert the atmospheric scattering model and generate the final defogged output.
 
 https://github.com/tedyiningding/VSSMD?tab=readme-ov-file
+
 https://pdf-files.bmvc2022.org/0394.pdf
 
 ## Directory Stucture
 ├── test
+
 │   ├── output
+
 │   └── testData
+
 └── util
+
     ├── classes
+
     ├── defog
+    
     └── stereo
 
 - the base directory contains the compilation script(compile.sh), executable(ours) and main function(ours.cu)
