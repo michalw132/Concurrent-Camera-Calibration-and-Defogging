@@ -1,3 +1,4 @@
 *.zip filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
 test/output/final_outputs.zip filter=lfs diff=lfs merge=lfs -text
 test/output/output_transmission.mp4 filter=lfs diff=lfs merge=lfs -text
